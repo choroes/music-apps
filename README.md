@@ -87,3 +87,7 @@ Only use recordings that you are allowed to download. If you choose an AI check,
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to make a change
 - [docs/how-it-works.md](docs/how-it-works.md): how the code is organised
 - [THIRD-PARTY.md](THIRD-PARTY.md): the open-source work the apps are built on
+
+## License
+
+[MIT](LICENSE). The libraries, fonts and hand model from other projects keep their own licenses, listed in [THIRD-PARTY.md](THIRD-PARTY.md).
