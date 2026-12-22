@@ -16,6 +16,8 @@ Each app is a small Python server (`server.py`) that only answers your own compu
 
 The guitar and electric servers look for a page file in `app/` first, and then in `shared/`. So `shared/hands.js` is loaded as `./hands.js`. A file with the same name in `app/` would hide the shared one, so don't add one.
 
+The servers send every page file in full each time and never answer "not modified". File dates can't be trusted: a copied, unzipped or downloaded file can be newer and still carry an earlier date.
+
 The electric app began as a copy of the classical app. Files with the same name in `guitar/` and `electric/` are similar but not identical: a fix in one usually has to be made in the other too, by hand.
 
 ## From a recording to a score

@@ -1,7 +1,7 @@
 # Making a change
 
 1. Start a branch from `main`.
-2. Make the change and try it in the app. For page files, reload with Ctrl+F5. For Python files, close the black window and run `start.bat` again.
+2. Make the change and try it in the app. For page files, refresh the page. For Python files, close the black window and run `start.bat` again.
 3. Add a line to [CHANGELOG.md](CHANGELOG.md) if people using the app would notice the change.
 4. Open a pull request. Say what you tested, and what you didn't.
 

@@ -56,6 +56,10 @@ class H(SimpleHTTPRequestHandler):
         try: return super().translate_path(path)
         finally: self.directory = mine
     def log_message(self, *a): pass
+    def send_head(self):
+        """Always send the page file itself. The browser's copy can carry a later date than a newer file, and would then never be replaced."""
+        del self.headers['If-Modified-Since']
+        return super().send_head()
     def end_headers(self): self.send_header('Cache-Control', 'no-cache'); super().end_headers()
     def send(self, body, kind='application/json', code=200):
         if not isinstance(body, bytes): body = json.dumps(body, ensure_ascii=False).encode()

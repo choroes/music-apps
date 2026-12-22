@@ -4,6 +4,7 @@ What changed, newest first. Add a line under "Next" in every pull request that p
 
 ## Next
 
+- All three apps: a normal refresh always loads the newest page after an update. Before, the browser could keep an old one, and the app stayed empty.
 - Guitar and electric: the check of strings and fingers can be done by Claude, ChatGPT (Astra) or Gemini. If the AI stops halfway, the app now says so.
 - `setup.bat` installs everything the three apps need on a Windows computer, in one step.
 - The electric app works without the classical app.
