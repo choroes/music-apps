@@ -39,8 +39,9 @@ def app(name, port, work):
 
 def guitar(base):
     ask(base + '/hands.js'); ask(base + '/vendor/three.module.js')
-    piece = (ROOT / 'electric/pieces/demo-clean-picking/piece.json').read_bytes()
-    assert ask(base + '/api/pdf', json.dumps(dict(piece=json.loads(piece), opts={})).encode()).startswith(b'%PDF'); print('  guitar: makes a PDF', flush=True)
+    assert 'demo-lagrima' in [x['id'] for x in json.loads(ask(base + '/api/pieces'))]
+    body = json.dumps(dict(piece=json.loads(ask(base + '/api/piece/demo-lagrima')), opts={})).encode()
+    assert ask(base + '/api/engrave', body) and ask(base + '/api/pdf', body).startswith(b'%PDF'); print('  guitar: draws and prints its demo', flush=True)
 
 def electric(base):
     ask(base + '/hands.js'); pieces = json.loads(ask(base + '/api/pieces')); assert len(pieces) >= 3, pieces

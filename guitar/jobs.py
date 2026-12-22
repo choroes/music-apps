@@ -43,7 +43,7 @@ def run(cmd, timeout=3600, text_in=None, **kw):
 
 def slug(t):
     s = re.sub(r'[^a-z0-9]+', '-', unicodedata.normalize('NFKD', t).encode('ascii', 'ignore').decode().lower()).strip('-')[:50] or 'piece'; k = s; i = 2
-    while (ROOT / 'pieces' / k).exists(): k = f'{s}-{i}'; i += 1
+    while (ROOT / 'pieces' / k).exists() or (ROOT / 'demos' / k).exists(): k = f'{s}-{i}'; i += 1
     return k
 
 def start(b):

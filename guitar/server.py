@@ -8,13 +8,15 @@ from jobs import assistants
 
 ROOT = Path(__file__).resolve().parent
 SHARED = ROOT.parent / 'shared'                # files that the guitar and the electric app both use
-PIECES, PORT = ROOT / 'pieces', 8765
+PIECES, DEMOS, PORT = ROOT / 'pieces', ROOT / 'demos', 8765     # demos come with the app; a changed one is saved in pieces/
 HOSTS = {f'127.0.0.1:{PORT}', f'localhost:{PORT}'}
 DRAW = threading.Lock()
 
 def folder(pid):
-    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,80}', pid) or not (PIECES / pid / 'piece.json').is_file(): raise KeyError('No such piece')
-    return PIECES / pid
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,80}', pid): raise KeyError('No such piece')
+    for d in (PIECES / pid, DEMOS / pid):
+        if (d / 'piece.json').is_file(): return d
+    raise KeyError('No such piece')
 
 def valid(p):
     """Only well-formed pieces reach the disk or LilyPond."""
@@ -41,8 +43,8 @@ def written(p):
     return {**p, 'capo': 0, 'notes': [low(n) for n in p['notes']]} if c else p
 
 def save(pid, p):
-    f = folder(pid) / 'piece.json'; d = f.parent / 'versions'; d.mkdir(exist_ok=True)
-    (d / f'piece-{time.strftime("%Y%m%d-%H%M%S")}.json').write_bytes(f.read_bytes())       # keep every earlier version
+    old = folder(pid) / 'piece.json'; f = PIECES / pid / 'piece.json'; d = f.parent / 'versions'; d.mkdir(parents=True, exist_ok=True)
+    (d / f'piece-{time.strftime("%Y%m%d-%H%M%S")}.json').write_bytes(old.read_bytes())       # keep every earlier version
     tmp = f.with_suffix('.tmp'); tmp.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding='utf-8'); os.replace(tmp, f)
 
 class H(SimpleHTTPRequestHandler):
@@ -76,7 +78,8 @@ class H(SimpleHTTPRequestHandler):
         u = unquote(self.path.split('?')[0])
         if u == '/api/pieces':
             L = []
-            for f in sorted(PIECES.glob('*/piece.json'), key=lambda f: -f.stat().st_ctime):
+            own = sorted(PIECES.glob('*/piece.json'), key=lambda f: -f.stat().st_ctime); mine = {f.parent.name for f in own}
+            for f in own + [f for f in sorted(DEMOS.glob('*/piece.json')) if f.parent.name not in mine]:      # your own first
                 try: L.append(dict(id=f.parent.name, title=json.loads(f.read_text(encoding='utf-8'))['title']))
                 except (ValueError, KeyError): print('Skipped an unreadable piece:', f)
             return self.send(L)

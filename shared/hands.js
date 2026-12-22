@@ -7,7 +7,7 @@
        body: { outline, back, hole }                   [[x, y], ...] around the body, how deep it goes behind z = 0, and a sound hole { x, r } if there is one
        neck: { until, half(d), deep(d) }               how far the wood behind the fingerboard goes, its half width and depth
        head: { long, half, top(d), thick }             the headstock: length, half width, height of its front (d is negative there) and thickness
-       pick                                            true if notes without a right-hand finger are played with a pick
+       pick                                            true if the right hand holds a pick. Otherwise the fingers play; pluck() below finds letters for notes that have none
        shift                                           how much further from the nut the right hand plays than on a classical guitar (0 if left out) */
 // Every pose follows from the notes and the time alone, so jumping, looping and slow playback all show the same movement.
 import * as T from 'three';
@@ -37,6 +37,45 @@ function skinMaterial(M) {                                          // light goe
   return m;
 }
 
+/* ---------- fingers for the plucking hand ---------- */
+const slurs = notes => {                                             // for each note reached by a slur or a slide, the note before it on the same string; the notes are in order of time
+  const from = new Map(), last = []; for (const n of notes) { const p = last[n.string]; if (p && (p.tech?.includes('h') || p.tech?.includes('sl')) && Math.abs(p.off - n.on) < .09) from.set(n, p); last[n.string] = n; }
+  return from;
+};
+const silent = (n, from) => n.soft || n.tech?.includes('tp') || !!from.get(n)?.tech.includes('h');      // the left hand or a tap sounds it
+
+/** The same notes with a letter (p i m a) for every plucked note that has none: the thumb on the low strings, a finger for each of the high ones, and no finger twice in quick succession. Letters already there stay. */
+export function pluck(notes) {
+  const order = [...notes].sort((a, b) => a.on - b.on), from = slurs(order), groups = [], F = 'pima', home = [4, 3, 2, 1], found = new Map();
+  for (const n of order) { if (silent(n, from)) continue; const g = groups[groups.length - 1]; if (g && n.on - g.on < .045) g.notes.push(n); else groups.push({ on: n.on, notes: [n] }); }
+  let paths = [{ cost: 0, used: [] }];                               // used: when and where each finger played last. Only the best few ways to get here are kept
+  for (const { on, notes: c } of groups) {
+    c.sort((a, b) => b.string - a.string); const ways = [];
+    for (let low = Math.max(0, c.length - 3); low <= c.length; low++) for (let set = 0; set < 8; set++) {      // the thumb takes the lowest strings, and the fingers in `set` one each of the others
+      const up = [1, 2, 3].filter(f => set >> (f - 1) & 1); if (up.length !== c.length - low) continue;
+      const f = c.map((n, k) => k < low ? 0 : up[k - low]); let cost = Math.max(0, low - 1) * .8;
+      c.forEach((n, k) => {
+        const s = n.string; cost += f[k] ? Math.abs(s - home[f[k]]) * .35 + (s > 4 ? .5 : 0) + (f[k] === 3 ? .15 : 0) : Math.max(0, home[0] - s) * .9;
+        if (k) cost += .3 * Math.abs(c[k - 1].string - s - (f[k] && f[k - 1] ? f[k] - f[k - 1] : 1)); if (n.rh && n.rh !== F[f[k]]) cost += 50;
+      });
+      ways.push({ f, cost });
+    }
+    const next = new Map();
+    for (const p of paths) for (const w of ways) {
+      let cost = p.cost + w.cost;
+      w.f.forEach((f, k) => p.used.forEach((u, g) => {
+        const near = Math.exp((u.on - on) / .2), s = c[k].string;
+        if (g === f) cost += near * ((f ? 2.2 : 1.2) + .3 * Math.abs(u.string - s)); else if (f && g && (g - f) * (s - u.string) < 0) cost += near * .8;      // the same finger again, or fingers crossed
+      }));
+      const used = p.used.slice(); w.f.forEach((f, k) => { used[f] = { on, string: c[k].string }; });
+      const key = [0, 1, 2, 3].map(f => used[f] ? used[f].on + '/' + used[f].string : '').join(), old = next.get(key); if (!old || cost < old.cost) next.set(key, { cost, used, f: w.f, prev: p });
+    }
+    paths = [...next.values()].sort((a, b) => a.cost - b.cost).slice(0, 14);
+  }
+  for (let p = paths[0], i = groups.length - 1; i >= 0; i--, p = p.prev) groups[i].notes.forEach((n, k) => found.set(n, F[p.f[k]]));
+  return notes.map(n => found.has(n) && !n.rh ? { ...n, rh: found.get(n) } : n);
+}
+
 /* ---------- one hand ---------- */
 class Hand {
   constructor(group, M, side, geo) {                               // side 1: left hand, -1: right hand (the model mirrored)
@@ -59,15 +98,16 @@ class Hand {
     const skeleton = new T.Skeleton(bones, inv), add = (geometry, mat) => { const m = new T.SkinnedMesh(geometry, mat); m.frustumCulled = false; m.bind(skeleton, new T.Matrix4()); group.add(m); return m; };
     this.mesh = add(g, skinMaterial(M));
 
-    const np = [], nc = [], ni = [], nb = [], nw = [], root = new T.Color('#d79f8a'), bed = new T.Color('#e2ab98'), tip = new T.Color('#eee2d2'), c = new T.Color();       // nails; the right hand's are longer, as players keep them
+    const np = [], cut = [], nc = [], ni = [], nb = [], nw = [], root = new T.Color('#d79f8a'), bed = new T.Color('#e2ab98'), tip = new T.Color('#eee2d2'), c = new T.Color();       // nails; the right hand's are longer, as players keep them
     FINGERS.forEach((name, k) => {
       const q = D.nails[name], o = np.length / 3, d = D.joints[name][2].along, long = side < 0 ? (k ? .2 : .26) : -.04;
       for (let r = 0; r < 7; r++) for (let s = 0; s < 9; s++) {
-        const i = (r * 9 + s) * 3, v = r / 6, e = long * v ** 3; np.push((q[i] + d[0] * e) * side, q[i + 1] + d[1] * e, q[i + 2] + d[2] * e); c.copy(root).lerp(bed, clamp(v * 2.5, 0, 1)); if (r === 6 || (side < 0 && r === 5)) c.lerp(tip, .75); nc.push(c.r, c.g, c.b); nb.push(3 + k * 3, 0, 0, 0); nw.push(1, 0, 0, 0);
+        const i = (r * 9 + s) * 3, v = r / 6, e = long * v ** 3; np.push((q[i] + d[0] * e) * side, q[i + 1] + d[1] * e, q[i + 2] + d[2] * e); const h = -.04 * v ** 3; cut.push((q[i] + d[0] * h) * side, q[i + 1] + d[1] * h, q[i + 2] + d[2] * h); c.copy(root).lerp(bed, clamp(v * 2.5, 0, 1)); if (r === 6 || (side < 0 && r === 5)) c.lerp(tip, .75); nc.push(c.r, c.g, c.b); nb.push(3 + k * 3, 0, 0, 0); nw.push(1, 0, 0, 0);
         if (r && s) { const a = o + r * 9 + s, t = [a - 10, a - 9, a - 1, a - 9, a, a - 1]; if (side < 0) t.reverse(); ni.push(...t); }
       }
     });
     const ng = new T.BufferGeometry(); ng.setAttribute('position', new T.Float32BufferAttribute(np, 3)); ng.setAttribute('color', new T.Float32BufferAttribute(nc, 3)); ng.setAttribute('skinIndex', new T.Uint8BufferAttribute(nb, 4)); ng.setAttribute('skinWeight', new T.Float32BufferAttribute(nw, 4)); ng.setIndex(ni); ng.computeVertexNormals();
+    this.nailed = [ng.getAttribute('position'), new T.Float32BufferAttribute(cut, 3)];
     this.palm = []; for (let i = 0, last = V(99); i < n; i++) if (M.bone[i * 4] === 0 && M.weight[i * 4] > 110 || M.bone[i * 4] === 1) { const p = V().fromArray(pos, i * 3); if (this.palm.every(q => q.distanceTo(p) > 1.9)) this.palm.push(p); }      // a few points on the palm and the ball of the thumb
     this.nails = add(ng, new T.MeshStandardMaterial({ vertexColors: true, roughness: .3, envMapIntensity: .7, side: T.DoubleSide }));
 
@@ -111,6 +151,7 @@ class Hand {
     this.wrist.compose(p, q, V(1, 1, 1)); this.inv = this.wrist.clone().invert(); this.hand.matrix.copy(this.wrist);
     const along = V(0, 1, 0).applyQuaternion(q), turn = Q().setFromUnitVectors(along, p.clone().sub(elbow).normalize()).multiply(q); this.arm.matrix.compose(p, turn, V(1, 1, 1));
   }
+  trim(short) { this.nails.geometry.setAttribute('position', this.nailed[short ? 1 : 0]); }      // short nails for a hand with a pick
   done() { for (const b of this.mesh.skeleton.bones) b.matrixWorldNeedsUpdate = true; }
 }
 
@@ -182,8 +223,8 @@ export class Hands {
   }
   plan(given, hits) {
     this.notes = given; this.hits = hits; this.wood = solid(this.geo.wid, this.geo.X(0), this.geo.shape()); const [notes, extra] = this.spell(given); this.n = this.geo.strings(); this.L = [null, [], [], [], []]; this.R = { p: [], i: [], m: [], a: [] }; this.shapes.clear(); this.rightPose = this.rightWrist = this.home = this.pickPose = null; this.strokes = [];
-    this.sway = []; const has = (n, k) => !!n?.tech?.includes(k), before = new Map(), last = [];      // slurs and slides lead to the next note on the same string
-    for (const n of notes) { const p = last[n.string]; if (p && (has(p, 'h') || has(p, 'sl')) && Math.abs(p.off - n.on) < .09) before.set(n, p); last[n.string] = n; if (has(n, 'v') && n.fret) this.sway.push(n); }
+    this.sway = []; const has = (n, k) => !!n?.tech?.includes(k), before = slurs(notes);      // slurs and slides lead to the next note on the same string
+    for (const n of notes) if (has(n, 'v') && n.fret) this.sway.push(n);
     for (const n of notes) {
       const pre = before.get(n), sl = has(pre, 'sl'), slur = has(pre, 'h');
       if (n.fret && n.lh >= 1 && n.lh <= 4) {
@@ -200,7 +241,7 @@ export class Hands {
     for (const h of hits ?? []) {                                   // a knock on the soundboard goes to a finger that is free just then
       const f = ['a', 'm', 'p'].find(f => !this.R[f].some(e => Math.abs(e.on - h.on) < .13)); if (!f) continue; const row = this.R[f], i = this.at(row, h.on) + 1; row.splice(i, 0, { on: h.on, end: h.on + .025, from: f === 'p' ? this.n : 1, to: f === 'p' ? this.n : 1, kind: 'knock' });
     }
-    if (this.wood.pick) for (const n of [...notes].filter(n => !n.rh && !n.soft).sort((a, b) => a.on - b.on)) { const s = this.strokes, last = s[s.length - 1]; if (last && n.on - last.on < .045) { last.low = Math.max(last.low, n.string); last.high = Math.min(last.high, n.string); } else s.push({ on: n.on, low: n.string, high: n.string, down: !last || n.on - last.on > .27 || !last.down }); }
+    if (this.wood.pick) for (const n of notes.filter(n => !silent(n, before))) { const s = this.strokes, last = s[s.length - 1]; if (last && n.on - last.on < .045) { last.low = Math.max(last.low, n.string); last.high = Math.min(last.high, n.string); } else s.push({ on: n.on, low: n.string, high: n.string, down: !last || n.on - last.on > .27 || !last.down }); }
     for (const s of this.strokes) s.end = s.on + .006 + .008 * (s.low - s.high);
     for (const row of Object.values(this.R)) row.forEach((e, i) => { if (row[i + 1]) e.end = Math.min(e.end, mix(e.on, row[i + 1].on, .5)); });
     const onsets = new Set();
@@ -400,22 +441,25 @@ export class Hands {
   }
 
   /* --- a hand with a pick, for the guitar --- */
-  pickHand(t) {
-    const { X, strY, strZ } = this.geo, far = this.wood.shift || 0, H = this.right, d = 51 + far, I = H.fingers.index, Th = H.fingers.thumb, x0 = X(d), z = strZ(d), tip = V(), S = this.strokes;
-    if (!this.pickPose) {
-      const q0 = facing(V(-.92, .32, .1), V(-.12, -.93, -.32)), start = [x0 - 5.4, 9.2, 5.6, 0, 0, 0], a = V(x0 - .1, -.14, z + .78), b = V(x0 + .2, .22, z + .82);
-      const cost = x => { const { p, q } = pose(x, q0), inv = new T.Matrix4().compose(p, q, V(1, 1, 1)).invert(), i = H.reach(I, I.tips.pluck, tip.copy(a).applyMatrix4(inv)), th = H.reach(Th, Th.tips.pad, tip.copy(b).applyMatrix4(inv)); return i.off ** 2 * 60 + th.off ** 2 * 60 + 4 * i.side ** 2 + th.side ** 2 + 3 * (i.c - 1.15) ** 2 + (i.knuckle - .55) ** 2 + 2 * (th.c - .3) ** 2 + .05 * ((x[0] - start[0]) ** 2 + (x[1] - start[1]) ** 2 + (x[2] - start[2]) ** 2) + 1.4 * (x[3] ** 2 + x[4] ** 2 + x[5] ** 2) + 30 * Math.max(0, 3 - x[2]) ** 2; };
-      this.pickPose = { ...pose(settle(cost, start, [.8, .8, .8, .12, .12, .12], 70), q0), a, b };
-      const sh = new T.Shape(); sh.moveTo(0, -.1); sh.quadraticCurveTo(.75, .8, .85, 1.35); sh.quadraticCurveTo(0, 1.75, -.85, 1.35); sh.quadraticCurveTo(-.75, .8, 0, -.1); if (!this.pick) { this.pick = new T.Mesh(new T.ShapeGeometry(sh, 10), new T.MeshStandardMaterial({ color: '#f07a2e', roughness: .35, side: T.DoubleSide })); this.pick.rotation.x = Math.PI / 2; this.g.add(this.pick); }
+  pickHand(t) {                                                    // the grip on the pick is found once; after that the hand moves in one piece, so that the pick's tip is always where it should be
+    const { X, strY, strZ } = this.geo, d = 51 + (this.wood.shift || 0), H = this.right, x0 = X(d), z = strZ(d), S = this.strokes; let G = this.pickPose;
+    if (!G) {                                                      // worked out in the hand's own space: fingers along +y, palm towards -z, thumb side at -x
+      const one = new T.Matrix4(), Th = H.fingers.thumb, bends = { index: { c: 1.2, side: .05, knuckle: .85 }, middle: { c: 1.55, side: .02, knuckle: .88 }, ring: { c: 1.6, side: 0, knuckle: .94 }, pinky: { c: 1.5, side: -.04, knuckle: .98 } };
+      const [,,, joint, end] = H.parts(H.fingers.index, bends.index, one), hold = joint.p.clone().lerp(end.p, .5).add(V(-.92, 0, 0));      // on the thumb side of the curled index finger's last part
+      bends.thumb = H.reach(Th, Th.tips.pad, hold.clone().add(V(-.06, 0, 0)));
+      const down = V(0, .5, -1).normalize(), wide = V().crossVectors(V(1, 0, 0), down).normalize(), turn = Q().setFromRotationMatrix(new T.Matrix4().makeBasis(wide, V().crossVectors(down.clone().negate(), wide), down.clone().negate()));      // the pick lies flat between the two, its tip towards the strings
+      const y = V(.82, -.55, -.04), thumb = V(.5, .78, .31), q = facing(thumb.negate(), y);
+      G = this.pickPose = { q, bends, tip: hold.addScaledVector(down, 1.95), turn };
+      if (!this.pick) { const sh = new T.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(.95, .9, 1.2, 2); sh.quadraticCurveTo(1.05, 2.7, 0, 2.7); sh.quadraticCurveTo(-1.05, 2.7, -1.2, 2); sh.quadraticCurveTo(-.95, .9, 0, 0); this.pick = new T.Mesh(new T.ShapeGeometry(sh, 10).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: '#0fa392', roughness: .35, side: T.DoubleSide })); this.g.add(this.pick); }
     }
     const y = (s, side) => strY(s, d) + side * .32, a = s => y(s.down ? s.low : s.high, s.down ? 1 : -1), b = s => y(s.down ? s.high : s.low, s.down ? -1 : 1), i = this.at(S, t + .012), p = S[i], n = S[i + 1]; let Y = p ? b(p) : n ? a(n) : 0, up = 0;
     if (p && t < p.end) Y = mix(a(p), b(p), clamp((t + .012 - p.on) / (p.end + .012 - p.on), 0, 1)); else if (n) { const t0 = p ? p.end : n.on - .6, t1 = n.on - .012, s = flow((t - Math.max(t0, t1 - .45)) / Math.max(.01, t1 - Math.max(t0, t1 - .45))); Y = mix(Y, a(n), s); up = Math.sin(Math.PI * s) * clamp(Math.abs(a(n) - (p ? b(p) : a(n))) * .4, .1, .7); }
-    const P = this.pickPose, swing = V(0, Y, up), roll = Y * .035, q = P.q.clone().premultiply(Q().setFromAxisAngle(XA, roll)); H.place(P.p.clone().add(swing), q, V(-39, 27, 1.5)); this.pick.visible = true; this.pick.position.set(x0, Y, z - .04 + up);
-    H.bend(I, H.reach(I, I.tips.pluck, P.a.clone().add(swing).applyMatrix4(H.inv))); H.bend(Th, H.reach(Th, Th.tips.pad, P.b.clone().add(swing).applyMatrix4(H.inv)));
-    ['middle', 'ring', 'pinky'].forEach((f, k) => H.bend(H.fingers[f], { c: 1.25 + k * .06, side: (k - 1) * -.05, knuckle: .62 + k * .07 })); H.done();
+    const at = V(x0, Y, z - .1 + up), q = Q().setFromAxisAngle(ZA, Y * .05).multiply(Q().setFromAxisAngle(XA, Y * .006)).multiply(G.q);      // the wrist turns with the stroke, so the arm moves less than the pick
+    H.place(at.clone().sub(G.tip.clone().applyQuaternion(q)), q, V(-39, 27, 4)); this.pick.visible = true; this.pick.position.copy(at); this.pick.quaternion.copy(q).multiply(G.turn);
+    for (const f in G.bends) H.bend(H.fingers[f], G.bends[f]); H.done();
   }
 
   update(pos, S) {
-    if (!this.left) return; this.now = pos; if (S.notes !== this.notes || S.hits !== this.hits || this.n !== this.geo.strings()) this.plan(S.notes, S.hits); this.leftHand(pos); if (this.strokes.length > this.notes.length * .1) this.pickHand(pos); else { if (this.pick) this.pick.visible = false; this.rightHand(pos); }
+    if (!this.left) return; this.now = pos; if (S.notes !== this.notes || S.hits !== this.hits || this.n !== this.geo.strings()) { this.plan(S.notes, S.hits); this.right.trim(this.wood.pick); } this.leftHand(pos); if (this.wood.pick) this.pickHand(pos); else { if (this.pick) this.pick.visible = false; this.rightHand(pos); }
   }
 }

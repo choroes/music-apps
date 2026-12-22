@@ -8,7 +8,7 @@ Three apps that turn a recording into sheet music and help you practise it. They
 | [`electric/`](electric/) | Electric guitar and bass | The same player and editor, with pedals, amps and speakers |
 | [`piano/`](piano/) | Piano | Turns a solo piano recording into two-hand sheet music |
 
-![The electric guitar app with its 3D guitar, score and tab](docs/images/electric.jpg)
+![The classical guitar app with its 3D guitar, moving hands, score and tab](docs/images/classical.jpg)
 
 ## What the apps do
 
@@ -41,7 +41,7 @@ You need a 64-bit Windows 10 or 11 computer, about 5 GB of free space, and an in
 
 Setup installs one Python with everything the three apps need, and the models that find the notes. It all stays inside this folder: nothing is installed in Windows itself, and deleting the folder removes everything. If setup stops halfway, start `setup.bat` again.
 
-The classical guitar app starts empty. Use **New from link** to transcribe a video, or open Compose to write or import a score. The electric app comes with three demos.
+The classical guitar app opens with a demo, *Lágrima* by Francisco Tárrega, played by the synth guitar. Use **New from link** to transcribe a video, or open Compose to write or import a score. The electric app comes with three demos.
 
 If YouTube links stop working one day, run `setup.bat` again. It fetches the newest YouTube downloader.
 
@@ -77,7 +77,7 @@ Each AI uses its own standard model, which its maker changes from time to time. 
 
 ## Your music stays with you
 
-Your songs are saved in the `pieces` and `scores` folders of each app. Git ignores those folders, so recordings and transcriptions never end up in this repository. The exceptions are three short demos in the electric app, which were written for it.
+Your songs are saved in the `pieces` and `scores` folders of each app. Git ignores those folders, so recordings and transcriptions never end up in this repository. The exceptions are the demos: three short pieces in the electric app, which were written for it, and *Lágrima* in the classical app, whose composer died in 1909.
 
 Only use recordings that you are allowed to download. If you choose an AI check, still pictures from the video are sent to the AI you pick, under its maker's privacy terms. Everything else stays on your computer.
 

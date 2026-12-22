@@ -207,7 +207,7 @@ async function play(again) {
   if (go) {                                                        // clicks first, then the music
     playing = waiting = true; face(true); place('seek'); status('Count-in...'); await new Promise(r => setTimeout(r, Math.max(0, go - lag - ac.currentTime) * 1000)); if (my !== run) return; waiting = false; status(dirty ? 'Unsaved changes' : '');
   }
-  z0 = ac.currentTime; p0 = pos; try { await a.play(); } catch { if (my !== run) return; if (src !== 'draft') { playing = false; face(false); return status('The recording could not be played.'); } }
+  z0 = ac.currentTime; p0 = pos; if (!P.silent) try { await a.play(); } catch { if (my !== run) return; if (src !== 'draft') { playing = false; face(false); return status('The recording could not be played.'); } }
   if (my !== run) return;
   playing = true; face(true); settled = false;
   queue = sounds().filter(n => n.on >= pos - .02); clearInterval(beat); beatsFrom(pos); beat = setInterval(ahead, 40); ahead(); frame();
@@ -379,14 +379,14 @@ async function taste() {                                            // a slow D 
 }
 function hearing() {
   $('#shifted').hidden = !(P?.shifted && src !== 'draft');
-  const p = $('#hearing p'); $('#tosynth').hidden = src !== 'rec';
-  p.textContent = src === 'rec' ? "You're hearing the recording. These controls shape the synth guitar." : src === 'draft' ? 'You\'re hearing the synth guitar, played from the score.' : 'You\'re hearing the recording and the synth guitar together.';
+  const p = $('#hearing p'); $('#tosynth').hidden = src !== 'rec'; $$('[data-src]').forEach(b => { b.disabled = !!P?.silent && b.dataset.src !== 'draft'; b.setAttribute('aria-pressed', b.dataset.src === src); });
+  p.textContent = P?.silent ? 'This piece has no recording. You\'re hearing the synth guitar, played from the score.' : src === 'rec' ? "You're hearing the recording. These controls shape the synth guitar." : src === 'draft' ? 'You\'re hearing the synth guitar, played from the score.' : 'You\'re hearing the recording and the synth guitar together.';
 }
 async function load(id) {
   if (playing) stop();
-  P = await (await api('/api/piece/' + encodeURIComponent(id))).json(); pid = id; sel = null; undo = []; dirty = false; pos = 0; drawn = []; shown = -1; map = [];
+  P = await (await api('/api/piece/' + encodeURIComponent(id))).json(); pid = id; sel = null; undo = []; dirty = false; pos = 0; src = P.silent ? 'draft' : recall('src', 'rec'); drawn = []; shown = -1; map = [];
   $$('.sys').forEach(d => d.remove()); $('#undo').disabled = true; store('piece', id);
-  $('#from').max = $('#to').max = P.measures; $('#rec').src = `/media/${encodeURIComponent(id)}`; $('#scorewrap').scrollTop = 0; setMeasure(1); refresh(); loopMark(); practiceFits(); vid.open();
+  $('#from').max = $('#to').max = P.measures; if (P.silent) { $('#rec').removeAttribute('src'); $('#rec').load(); } else $('#rec').src = `/media/${encodeURIComponent(id)}`; $('#scorewrap').scrollTop = 0; setMeasure(1); refresh(); loopMark(); practiceFits(); vid.open();
 }
 async function list(select) {
   const L = await (await api('/api/pieces')).json(), el = $('#piece'); el.replaceChildren();
@@ -445,7 +445,7 @@ async function watch() {
   $('#g3on').onchange = e => { store('g3on', e.target.checked ? '1' : '0'); guitar3d(e.target.checked); }; if ($('#g3on').checked) guitar3d(true);
   try { await list(); } catch (e) { status('The piece could not be opened: ' + e.message); }
   $$('[data-col]').forEach(b => b.onclick = () => { store('col', b.dataset.col); press('col', b.dataset.col); paint(); });
-  const listen = v => { const on = playing; if (on) stop(); src = v; store('src', v); press('src', v); hearing(); if (on) play(); };
+  const listen = v => { if (P?.silent) return; const on = playing; if (on) stop(); src = v; store('src', v); press('src', v); hearing(); if (on) play(); };
   $$('[data-src]').forEach(b => b.onclick = () => listen(b.dataset.src)); $('#tosynth').onclick = () => { listen('draft'); if (!playing) play(); };
   $$('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
   $('#paper').checked = recall('paper', '0') === '1'; const sheet = () => { store('paper', $('#paper').checked ? '1' : '0'); $('#scorewrap').classList.toggle('paper', $('#paper').checked); }; $('#paper').onchange = sheet; sheet();

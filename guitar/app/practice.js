@@ -63,8 +63,9 @@ function faster() { const s = $('#speed'), v = +s.value; if (pr.up && v < pr.goa
 /* ---------- video ---------- */
 const vid = {
   on: false, seen: 0, shape: 16 / 9,
-  show(on) { this.on = on; $('#vid').hidden = !on; if (on && P) this.open(); else { this.id = null; $('#video').removeAttribute('src'); $('#video').load(); } },
-  open() { if (!this.on || this.id === pid) return this.at(true); this.id = pid; const v = $('#video'); $('#vidno').hidden = true; v.hidden = false; v.src = '/video/' + encodeURIComponent(pid); },
+  see() { $('#vid').hidden = !this.on || !!P?.silent; },
+  show(on) { this.on = on; this.see(); if (on && P) this.open(); else { this.id = null; $('#video').removeAttribute('src'); $('#video').load(); } },
+  open() { this.see(); if (!this.on || P.silent) return; if (this.id === pid) return this.at(true); this.id = pid; const v = $('#video'); $('#vidno').hidden = true; v.hidden = false; v.src = '/video/' + encodeURIComponent(pid); },
   at(jump) {                                                       // the sound leads; the picture is nudged when it drifts
     const v = $('#video'); if (!this.on || v.hidden || !v.readyState) return; const d = v.currentTime - pos, rate = +$('#speed').value / 100;
     if (!playing || waiting || jump) { if (!v.paused && (!playing || waiting)) v.pause(); if (Math.abs(d) > .02 && !v.seeking) v.currentTime = Math.min(pos, (v.duration || 1e9) - .05); if (v.seeking && Math.abs(d) > .02) this.again = true; if (!playing || waiting) return; }

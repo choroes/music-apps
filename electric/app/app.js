@@ -153,7 +153,7 @@ async function guitar3d(on) {
   if (g3wait) g3 = g3wait;
   if (!g3) try {
     const { Guitar3D } = await import('./view3d.js'); if (g3 || recall('stagev', 'guitar') !== 'guitar') return;
-    const g = new Guitar3D($('#g3box'), VCOL); $$('[data-g3]').forEach(c => g.set(c.dataset.g3, c.checked)); g.finish(recall('finish', 'sunburst')); g.view(recall('g3view', 'player')); if ($('#lefty').checked) g.mirror(true); g.heard = heard; g3 = g;
+    const g = new Guitar3D($('#g3box'), VCOL); $$('[data-g3]').forEach(c => g.set(c.dataset.g3, c.checked)); g.pick(recall('picking', 'pick')); g.finish(recall('finish', 'sunburst')); g.view(recall('g3view', 'player')); if ($('#lefty').checked) g.mirror(true); g.heard = heard; g3 = g;
   } catch (e) { console.error(e); $('#g3no').hidden = false; $('#g3no').textContent = 'The 3D view could not start on this computer. The flat neck, under Display, still works.'; return; }
   if (P) { g3.load(P.notes, P.tuning, P.capo || 0); g3.size(); g3.update(pos, true); }
 }
@@ -316,7 +316,7 @@ const sameSound = (a, b) => a.pickup === b.pickup && Sound.KEYS.every(k => a[k] 
 /** Show the sounds of the instrument the open piece is for. */
 function instrument() {
   const f = Inst.family(P?.tuning || Inst.TUNINGS.guitar.Standard), was = Sound.family; if (syn) syn.use(f); Sound.family = f; const w = f === 'bass' ? 'Bass' : 'Guitar'; $('#instname').textContent = $('#stg').textContent = w; $('#sevenl').textContent = f === 'bass' ? '5 strings' : '7 strings';
-  KNOBS.vol[0] = w; soundShow(was !== f); if (was !== f) rigview?.draw(); if (g3 && was !== f) g3.view(g3.name);
+  $('[data-how]').hidden = f === 'bass'; KNOBS.vol[0] = w; soundShow(was !== f); if (was !== f) rigview?.draw(); if (g3 && was !== f) g3.view(g3.name);
 }
 function buildSound() {
   Sound.read(); const draw = {}, now = () => Sound.now; let later, held = false;       // held: a knob is being turned, so the heavy work waits
@@ -424,6 +424,7 @@ async function watch() {
   [['lhf', '1'], ['rhf', '0'], ['neckon', '0']].forEach(([k, d]) => { $('#' + k).checked = recall(k, d) === '1'; });
   $('#neck').hidden = !$('#neckon').checked;
   $$('[data-g3]').forEach(c => { c.checked = recall('g3' + c.dataset.g3, c.dataset.g3 === 'hands' ? '0' : '1') === '1'; c.onchange = () => { store('g3' + c.dataset.g3, c.checked ? '1' : '0'); g3?.set(c.dataset.g3, c.checked); }; });
+  press('picking', recall('picking', 'pick')); $$('[data-picking]').forEach(b => b.onclick = () => { store('picking', b.dataset.picking); press('picking', b.dataset.picking); g3?.pick(b.dataset.picking); });
   press('view', recall('g3view', 'player')); $$('[data-view]').forEach(b => b.onclick = () => { store('g3view', b.dataset.view); press('view', b.dataset.view); g3?.view(b.dataset.view); });
   $$('[data-stage]').forEach(b => b.onclick = () => stage(b.dataset.stage)); stage(recall('stagev', 'guitar'));
   $('#finish').append(...Object.entries({ sunburst: 'Sunburst', black: 'Black', white: 'White', red: 'Red', blue: 'Blue', green: 'Sea green', natural: 'Natural wood' }).map(([k, t]) => make('option', { value: k, textContent: t }))); $('#finish').value = recall('finish', 'sunburst'); $('#finish').onchange = e => { store('finish', e.target.value); (g3 || g3wait)?.finish(e.target.value); };

@@ -41,11 +41,15 @@ The electric app began as a copy of the classical app. Files with the same name 
 | `retune.py` | Changing tuning, number of strings or capo |
 | `electric/app/rig.js`, `rigview.js`, `match.js` | Pedals and amps, the pedalboard, copying a recording's tone |
 | `electric/app/instrument.js` | Tunings. The lowest pitches mean a bass |
-| `electric/demos.py` | Makes the three demo pieces |
+| `guitar/demos.py`, `electric/demos.py` | Make the demo pieces |
 
 ## A piece on disk
 
 A transcription is `pieces/<name>/piece.json`, next to its sound and video. Every save keeps the earlier version in `versions/`. A Compose score is in `scores/`; its format is described at the top of `app/score.js`.
+
+`silent: true` marks a piece without a recording: the app plays only the synth and shows no video. The demos are such pieces.
+
+The classical app's demo is in `guitar/demos/`, not in `pieces/`. A demo is listed after the person's own pieces, and saving a changed one makes a copy in `pieces/` that is used from then on. Keep demos out of `guitar/pieces/`: that folder can be a link to songs kept elsewhere, and Git would replace the link.
 
 - `pitch` is what sounds: tuning + capo + fret. Frets count from the capo.
 - Key, chord names and accidentals are stored as written, without the capo.
@@ -56,7 +60,7 @@ A transcription is `pieces/<name>/piece.json`, next to its sound and video. Ever
 ## Rules that are easy to break
 
 - **Timing of marks:** `sounds()` in `app.js` and `shared/hands.js` use the same times for tremolo, rasgueado, rolled chords and grace notes. Change both together.
-- **Hands:** the engine knows no particular guitar. Everything about the instrument comes in through `shape()` in each `view3d.js`. Test a change to `hands.js` in both apps.
+- **Hands:** the engine knows no particular guitar. Everything about the instrument comes in through `shape()` in each `view3d.js`. Test a change to `hands.js` in both apps. With `pick` on in `shape()` the right hand holds a pick; otherwise `pluck()` can choose a finger for notes that have none. Those fingers are only for the 3D view and are never saved in a piece.
 - **Capo:** `server.py` gives `engrave.py` pitches with the capo already taken off. Don't take it off again.
 - **LilyPond on Windows:** it misreads some decimal numbers and drops some tab notes. `engrave.py` works around both; keep those lines.
 - **Shared classes:** Compose also uses `Guitar3D` from `view3d.js` and the synth. Check Compose after changing them.

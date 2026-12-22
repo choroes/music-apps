@@ -342,13 +342,13 @@ function buildNeck() {
 }
 /* the 3D guitar, loaded only when it is first shown */
 let g3 = null, g3wait = null;
-const load3 = () => { if (g3 && S && line) { g3.load(line.notes.map(n => ({ string: n.s, fret: n.f, voice: VOICES[n.v], on: n.on, off: n.off, lh: n.lh || 0, rh: n.rh || '', tech: n.tech || [], soft: n.soft })), S.tuning, S.capo || 0); look3(); } };
+const load3 = () => { if (S) $('[data-how]').hidden = S.tuning[0] <= 52; if (g3 && S && line) { g3.load(line.notes.map(n => ({ string: n.s, fret: n.f, voice: VOICES[n.v], on: n.on, off: n.off, lh: n.lh || 0, rh: n.rh || '', tech: n.tech || [], soft: n.soft })), S.tuning, S.capo || 0); look3(); } };
 const look3 = () => { if (g3 && !playing && S) g3.update(timeOf(C.m, C.t) + .012, true); };
 async function show3() {
   const on = !!S && $('#g3on').checked; $('#g3c').hidden = !on; if (!on) { g3wait = g3 || g3wait; g3 = null; return; } if (g3) return;
   try {
     if (!g3wait) { const { Guitar3D } = await import('./view3d.js'); g3wait ||= new Guitar3D($('#g3canvas'), Object.fromEntries(VOICES.map((v, i) => [v, LOOKS.dark.v[i]]))); g3wait.view(recall('c-g3view', 'fretboard')); }
-    if (!S || !$('#g3on').checked) return; g3 = g3wait; g3.set('hands', $('#g3hands').checked); g3.size(); load3();
+    if (!S || !$('#g3on').checked) return; g3 = g3wait; g3.pick(recall('picking', 'pick')); g3.set('hands', $('#g3hands').checked); g3.size(); load3();
   } catch (e) { $('#g3c').hidden = true; $('#g3on').checked = false; status('The 3D view needs WebGL, which this browser has turned off'); }
 }
 /* the pedalboard: the same one as in Play */
@@ -643,6 +643,7 @@ addEventListener('keydown', e => {
   const sheet = () => $('#scorewrap').classList.toggle('paper', $('#paper').checked); sheet();
   $$('[data-voice]').forEach(b => b.onclick = run(() => setVoice(+b.dataset.voice))); $('#dot').onclick = run(() => setLength({ dots: L.dots ? 0 : 1 })); $('#trip').onclick = run(() => setLength({ tup: L.tup ? null : [3, 2] })); $('#rest').onclick = run(rest); $('#tie').onclick = run(tie);
   $('#undo').onclick = run(() => swap(undo, redo, 'undo')); $('#redo').onclick = run(() => swap(redo, undo, 'redo')); $('#new').onclick = $('#new2').onclick = () => ask(true); $('#setup').onclick = () => ask(false); $('#help').onclick = () => $('#keys').showModal();
+  $$('[data-picking]').forEach(b => { press2(b, b.dataset.picking === recall('picking', 'pick')); b.onclick = run(() => { store('picking', b.dataset.picking); $$('[data-picking]').forEach(x => press2(x, x === b)); g3?.pick(b.dataset.picking); }); });
   $('#ok').onclick = apply; $('#g-ok').onclick = applyChange; $$('[data-view]').forEach(b => { press2(b, b.dataset.view === recall('c-g3view', 'fretboard')); b.onclick = run(() => { store('c-g3view', b.dataset.view); $$('[data-view]').forEach(x => press2(x, x === b)); g3?.view(b.dataset.view); }); }); $$('[data-out]').forEach(b => b.onclick = run(() => exportAs(b.dataset.out))); $$('[data-tab]').forEach(b => b.onclick = run(() => { tab = b.dataset.tab; store('c-tab', tab); $('#panel').scrollTop = 0; side(); })); $('#import').onclick = $('#import2').onclick = askImport; $('#i-ok').onclick = finishImport; $('#i-back').onclick = askImport; $('#i-pick').onclick = () => $('#i-file').click(); $('#i-file').onchange = e => takeFile(e.target.files[0]); $('#i-part').onchange = () => { $('#i-low').checked = !!got.parts[$('#i-part').value].lower; convert(); }; $('#i-low').onchange = convert;
   addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); }); addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); if (!$('dialog[open]:not(#imp)')) takeFile(e.dataTransfer.files[0]); } }); $('#f-preset').onchange = e => { const t = TUNINGS[e.target.value]; if (t) $('#f-tuning').value = t.map(p => Score.name(p, 'C')).join(' '); }; $('#f-tuning').oninput = preset;
   $('#piece').onchange = e => open(e.target.value).catch(x => status(x.message)); $('#play').onclick = run(() => playing ? stop() : play());

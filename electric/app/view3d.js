@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { Hands } from './hands.js';
+import { Hands, pluck } from './hands.js';
 
 let SCALE = 64.8, NUT = 39.8, BASS = false, N = 6;                  // set for the instrument on show: string length, where the nut is, how many strings
 const X = d => NUT - d, FRET = f => SCALE * (1 - 2 ** (-f / 12)), BOARD = .65, BRIDGE = -25, FRETS = () => BASS ? 24 : 22;
@@ -61,10 +61,10 @@ function topPicture(pts, [mid, edge, , wood]) {                      // the pain
   });
 }
 const lastFret = () => FRET(FRETS()) + (BASS ? 1.4 : 1.1);
-const shape = () => ({                                               // what the hands must not pass through; hands.js explains each part
+const shape = pick => ({                                               // what the hands must not pass through; hands.js explains each part
   frets: FRETS(), end: lastFret() + 1.5, body: { outline: closed(fitTo(BODY)).map(p => [p.x, p.y]), back: 4.45 },
   neck: { until: lastFret() + 1.5, half: d => wid(Math.min(d, lastFret())) * .98, deep: d => 1.5 + .45 * d / 40 },
-  head: { long: 18, half: 3.8, top: () => -.05, thick: 1.45 }, pick: !BASS, shift: SCALE - 65,
+  head: { long: 18, half: 3.8, top: () => -.05, thick: 1.45 }, pick: pick && !BASS, shift: SCALE - 65,
 });
 function instrument(tuning, capo, look, pickup) {
   N = tuning.length; const G = new T.Group(), F = FINISH[look] || FINISH.sunburst, solid = (pts, depth, mat, z, bevel = 0) => { const m = new T.Mesh(new T.ExtrudeGeometry(new T.Shape(pts), { depth, bevelEnabled: !!bevel, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 4, curveSegments: 24 }), mat); m.position.z = z; G.add(m); return m; };
@@ -121,7 +121,7 @@ const sprite = () => { const s = new T.Sprite(new T.SpriteMaterial({ map: label(
 /* ---------- view ---------- */
 export class Guitar3D {
   constructor(box, colours) {
-    this.box = box; this.col = colours; this.show = { hands: false, notes: true, numbers: true, right: true };
+    this.box = box; this.col = colours; this.picking = 'pick'; this.show = { hands: false, notes: true, numbers: true, right: true };
     const r = this.r = new T.WebGLRenderer({ antialias: true, powerPreference: 'low-power' }); r.setPixelRatio(Math.min(1.25, devicePixelRatio)); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     box.prepend(r.domElement); r.domElement.setAttribute('role', 'img'); r.domElement.setAttribute('aria-label', '3D instrument with the sounding notes. Drag to turn it.');
     const s = this.scene = new T.Scene(); s.background = new T.Color('#111110');
@@ -146,13 +146,14 @@ export class Guitar3D {
     c.addEventListener('start', () => { this.moved = true; }); c.addEventListener('change', () => this.draw()); this.draw();
   }
   mirror(on) { this.lefty = on; this.root.scale.x = on ? -1 : 1; this.root.updateMatrixWorld(true); this.view(this.name); }
-  load(notes, tuning, capo = 0) {                                    // frets count from the capo in the piece, from the nut here
-    this.capo = capo; this.notes = notes.map(n => capo && n.fret ? { ...n, fret: n.fret + capo } : n).sort((a, b) => a.on - b.on); this.args = [notes, tuning, capo]; const bass = tuning[0] <= 52, pickup = globalThis.Rig3?.() || (bass ? 'split' : 'hum'), k = [tuning, capo, this.look, pickup].join('/'), other = bass !== BASS || !this.body;
+  load(given, tuning, capo = 0) {                                    // frets count from the capo in the piece, from the nut here
+    const notes = tuning[0] > 52 && this.picking === 'fingers' ? pluck(given) : given; this.capo = capo; this.notes = notes.map(n => capo && n.fret ? { ...n, fret: n.fret + capo } : n).sort((a, b) => a.on - b.on); this.args = [given, tuning, capo]; const bass = tuning[0] <= 52, pickup = globalThis.Rig3?.() || (bass ? 'split' : 'hum'), k = [tuning, capo, this.look, pickup].join('/'), other = bass !== BASS || !this.body;
     if (k !== this.tun || this.bass !== bass) { this.tun = k; this.bass = BASS = bass; SCALE = bass ? 86.4 : 64.8; NUT = SCALE + BRIDGE; if (this.body) { this.root.remove(this.body); this.body.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); } seed = 7; this.body = instrument(tuning, capo, this.look, pickup); if (other) this.view(this.name); this.root.add(this.body); this.root.updateMatrixWorld(true); } this.update(this.pos, true);
   }
   finish(k) { this.look = k; this.refresh(); }
   refresh() { if (this.args) this.load(...this.args); }                 // the colour or the pickups may have changed
-  set(k, on) { this.show[k] = on; if (k === 'hands' && on && !this.hands) this.hands = new Hands(this.root, { X, FRET, strY, strZ, wid, shape, strings: () => N, capo: () => this.capo || 0, redraw: () => this.update(this.pos, true), key: this.key }); if (this.hands) this.hands.g.visible = this.show.hands; this.update(this.pos, true); }
+  pick(how) { this.picking = how; this.refresh(); }                    // a guitar's right hand: 'pick' or 'fingers'. A bass always uses fingers
+  set(k, on) { this.show[k] = on; if (k === 'hands' && on && !this.hands) this.hands = new Hands(this.root, { X, FRET, strY, strZ, wid, shape: () => shape(this.picking === 'pick'), strings: () => N, capo: () => this.capo || 0, redraw: () => this.update(this.pos, true), key: this.key }); if (this.hands) this.hands.g.visible = this.show.hands; this.update(this.pos, true); }
   after(t) { let a = 0, b = this.notes.length; while (a < b) { const m = (a + b) >> 1; this.notes[m].on <= t ? a = m + 1 : b = m; } return a; }
   update(pos, snap) {
     const now = performance.now(), dt = Math.min(.1, (now - this.last) / 1000); if (Math.abs(pos - this.pos) > .5) snap = true; this.last = now; this.pos = pos;
