@@ -1,0 +1,36 @@
+# Changelog
+
+What changed, newest first. Add a line under "Next" in every pull request that people using the apps would notice.
+
+## Next
+
+- Guitar and electric: the check of strings and fingers can be done by Claude, ChatGPT (Astra) or Gemini. If the AI stops halfway, the app now says so.
+- `setup.bat` installs everything the three apps need on a Windows computer, in one step.
+- The electric app works without the classical app.
+- All three apps are in one GitHub repository.
+- The classical and the electric app use the same hand engine. Each app only describes the shape of its own instrument.
+
+## 2026-12-22
+
+**Classical guitar**
+- 7 strings, other tunings and a capo, with buttons at the top of the page.
+- More playing marks: tremolo, rasgueado, rolled chord, rest stroke, accent, grace notes and taps on the body.
+- Realistic 3D hands. They stay out of the guitar's wood, and the fingers no longer overlap.
+- New look for exported PDFs, in the style of printed classical guitar editions.
+- Compose: import, playing marks, repeats, export, the 3D guitar and warnings for passages that are hard to play.
+- Practice tools: video in sync, tempo raise per loop, muting voices, metronome, count-in, rhythm patterns and left-handed view.
+
+**Electric guitar and bass**
+- First version: 3D electric guitar and bass, pedalboard, amps and speakers, bends and palm mutes, and three demos.
+- Copies the tone of a recording onto the pedals and amp.
+
+**Piano**
+- First version: transcribes piano recordings, with corrections and export to PDF, MusicXML and MIDI.
+
+## 2026-12-21
+
+**Classical guitar**
+- First version: transcription from a video, an editor, and score and tab that follow the music.
+- 3D guitar with lit notes and finger numbers.
+- Synthesized nylon-string sound, and a new dark layout.
+- Compose: writing and playing your own scores.

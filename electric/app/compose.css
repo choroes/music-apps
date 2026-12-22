@@ -1,0 +1,33 @@
+@font-face{font-family:Bravura;src:url(vendor/font/Bravura.woff2) format("woff2")}
+#tools{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:0 16px 10px}
+.set{display:inline-flex;gap:4px}#tools button{min-height:34px}
+.glyphs button,.glyph{font-family:Bravura;font-size:20px;line-height:1;padding:0 9px;min-width:36px;height:34px;overflow:hidden}.glyphs button{align-items:flex-end;padding-bottom:7px}.glyph{align-items:center;font-size:22px}
+.glyphs .txt{font:600 15px "Instrument Sans","Segoe UI",sans-serif;align-items:center;padding-bottom:0}
+#scorewrap{outline:0!important;border-top:1px solid var(--line);--sel:#e2743a2e;--bad:#ff6b5e}#scorewrap.paper{--sel:#e2743a30;--bad:#c02a1c}
+#score{padding:0 0 60px;max-width:none;cursor:default}#at{position:relative}#over{position:absolute;inset:0;pointer-events:none}
+#over>*{position:absolute}
+.cur{border:2px solid var(--c);border-radius:5px;background:color-mix(in srgb,var(--c) 18%,transparent)}
+.col{background:color-mix(in srgb,var(--c) 11%,transparent);border-radius:4px}
+.head{border:2px solid var(--c);border-radius:50%}
+.selbox{background:var(--sel);border-radius:3px}
+.bad{border-top:2px solid var(--bad);color:var(--bad);font-size:12px;font-weight:600;white-space:nowrap;line-height:16px}
+#ghost{border-radius:50%;background:color-mix(in srgb,var(--c) 65%,transparent)}#ghost span{position:absolute;left:18px;top:-6px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:12px;white-space:nowrap}
+#head{width:2px;background:var(--acc);box-shadow:0 0 0 3px #e2743a33;will-change:transform;top:0;left:0}
+#blank{text-align:center;padding:12vh 20px}#blank h2{font-size:22px;margin-bottom:6px}#blank button{margin-top:18px}
+#panel{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:#4a443e transparent}
+#panel .pair{margin-top:8px}#panel .pair button{padding:6px 8px;font-size:13px}#panel p+p{margin-top:4px}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.opts button{padding:4px 10px;font-size:13px}.opts button[aria-pressed=true]{border-color:var(--acc);background:#3a2417}
+.lab{font-size:13px;margin-top:12px}
+#neck svg{cursor:pointer}
+#f-err{color:#ff9a86}
+#keylist{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;max-height:56vh;overflow:auto}#keylist h3{grid-column:1/-1}#keylist kbd{font:600 13px "Instrument Sans","Segoe UI",sans-serif;white-space:nowrap}#keylist span{color:var(--mute)}
+#keys{width:min(600px,94vw)}#oldlist{display:grid;gap:6px;max-height:46vh;overflow:auto}#oldlist button{justify-content:flex-start}
+@media(max-width:1180px){#help{display:none}}
+#dub{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}#dub path{stroke:var(--bad);stroke-width:2;stroke-dasharray:2 2}
+.mid{justify-content:center}#i-one,#i-two{display:grid;gap:10px}#i-drop{border:1px dashed #5a534b;border-radius:14px;padding:22px;text-align:center;display:grid;gap:10px;justify-items:center}#i-err,#f-mixed{color:#ff9a86}
+#i-pieces{display:grid;gap:6px;max-height:26vh;overflow:auto}#i-pieces button{justify-content:flex-start}#i-two>#i-back{justify-self:start}#i-rep,#replist{max-height:32vh;overflow:auto}#imp ul,#rep ul{margin:0;padding-left:18px;color:var(--mute);display:grid;gap:3px}#imp h3,#rep h3{margin:4px 0 0}#i-lbox{color:var(--mute)}
+#panel .opts button{min-width:34px}.line{display:flex;gap:6px;align-items:center;margin-top:8px;color:var(--mute);font-size:13px;flex-wrap:wrap}.line input[type=text]{flex:1;min-width:0}.line input[type=number]{width:62px;padding:5px 8px}.line select{padding:6px 8px;flex:1}#g-err{color:#ff9a86}#g-fitbox{color:var(--mute)}
+#out .menu{left:0;right:auto;gap:6px}#out .menu button{flex-direction:column;align-items:flex-start;gap:1px;text-align:left}#out small{color:var(--mute);font-size:12px;font-weight:400}
+#g3c{flex:0 0 34%;min-height:150px;position:relative;border-top:1px solid var(--line);background:#111110}#g3canvas{position:absolute;inset:0;overflow:hidden;contain:strict}#g3canvas canvas{display:block;cursor:grab;touch-action:none}#g3c>.seg{position:absolute;right:12px;top:10px;font-size:13px}#g3c>.seg button{padding:5px 10px}#g3c[hidden]{display:none}
+#dub path.hard{fill:#e9b44c;stroke:none}.paper #dub path.hard{fill:#b07a10}
+#rig{flex:0 0 272px;min-height:0;border-top:1px solid var(--line)}#rig[hidden]{display:none}#rig .shelf select{flex:none;max-width:170px}

@@ -1,0 +1,2 @@
+# transkun lists ncls for its training scripts only, and ncls has no Windows build for Python 3.12.
+ncls ; sys_platform == "never"

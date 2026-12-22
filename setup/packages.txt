@@ -1,0 +1,4 @@
+# Note detection for guitar and bass (MIT), at fixed versions. They are not on PyPI, so they come from GitHub.
+# Installed without their own requirements: those are in requirements.in.
+hf-midi-transcription @ https://github.com/xavriley/hf_midi_transcription/archive/96f6797881e9497cbfc8f8e5deccea9c1f2f7adc.zip
+piano-transcription-inference @ https://github.com/xavriley/piano_transcription_inference/archive/7568dc7f78b625e40cf9776e2806d164006610e3.zip

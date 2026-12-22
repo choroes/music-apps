@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano transcriber</title><link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23233'/><path d='M4 3h3v7H4zM9 3h3v7H9z' fill='white'/></svg>">
+</head>
+<body>
+<aside>
+  <h1>Piano transcriber</h1>
+  <button id="open" class="main">Open a recording</button>
+  <input id="file" type="file" accept="audio/*,video/*,.m4a,.flac,.ogg,.opus" hidden>
+  <div id="job" hidden><p id="jobText"></p><progress id="jobBar" max="100"></progress><button id="jobStop">Stop</button></div>
+  <nav id="list" aria-label="Pieces"></nav>
+  <p class="hint">Works best with solo piano. You can also drop a file anywhere on this page.</p>
+</aside>
+<main>
+  <section id="empty"><h2>Turn a piano recording into sheet music</h2><p>Open an audio or video file of solo piano. The app writes the notes for both hands and colours the ones it is unsure of, so you can check them by ear.</p></section>
+  <section id="work" hidden>
+    <header>
+      <div class="names"><input id="title" aria-label="Title" placeholder="Title"><input id="composer" aria-label="Composer" placeholder="Composer"><input id="by" aria-label="Played by" placeholder="Played by"></div>
+      <div class="save"><a id="pdf">PDF</a><a id="xml" title="Opens in MuseScore, Sibelius, Finale and Dorico">MusicXML</a><a id="mid">MIDI</a><label><input type="checkbox" id="marks"> Mark doubts in PDF</label></div>
+    </header>
+    <div class="tools">
+      <label>Time <select id="time"><option>2/4</option><option>3/4</option><option>4/4</option><option>6/8</option><option>9/8</option><option>12/8</option></select></label>
+      <span class="group">Barlines <button id="barL" title="Start each measure one beat earlier">&#8592;</button><button id="barR" title="Start each measure one beat later">&#8594;</button></span>
+      <span class="group">Beat <button id="half" title="Half as many beats">Half</button><button id="twice" title="Twice as many beats">Double</button></span>
+      <label>Key <select id="key"></select></label>
+      <span class="group"><button id="undo" disabled>Undo</button><button id="next">Next doubt</button></span><span id="doubts"></span>
+    </div>
+    <div id="error" role="alert" hidden></div>
+    <div id="score"><div id="line"></div></div>
+    <div id="edit" hidden role="dialog" aria-label="Correct this note">
+      <p><b id="eName"></b> <span id="eWhy"></span></p>
+      <div><button data-do="up" title="Up arrow">Higher</button><button data-do="down" title="Down arrow">Lower</button><button data-do="hand">Other hand</button><button data-do="add">Add a note above</button></div>
+      <div><button data-do="early">Earlier</button><button data-do="late">Later</button><button data-do="short">Shorter</button><button data-do="long">Longer</button></div>
+      <div><button data-do="ok" class="good">It's right</button><button data-do="gone" class="bad" title="Delete key">Remove</button><button data-do="hear">Hear it here</button></div>
+    </div>
+    <footer>
+      <button id="play" class="main" title="Space bar">Play</button><span id="clock">0:00</span><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position">
+      <label>Speed <select id="speed"><option value="0.5">50%</option><option value="0.7">70%</option><option value="0.85">85%</option><option value="1" selected>100%</option></select></label>
+      <span class="seg" role="group" aria-label="Sound"><button id="hearRec" aria-pressed="true">Recording</button><button id="hearNotes" aria-pressed="false">Written notes</button></span>
+    </footer>
+  </section>
+</main>
+<audio id="audio" preload="auto"></audio>
+<script src="app.js"></script>
+</body>
+</html>

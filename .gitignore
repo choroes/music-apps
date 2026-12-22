@@ -1,0 +1,29 @@
+# Recordings, songs and saved work stay on each person's own computer
+pieces/
+!electric/pieces/
+electric/pieces/*
+!electric/pieces/demo-*/
+electric/pieces/demo-*/versions/
+scores/
+media/
+work/
+backup/
+staging/
+*.wav
+*.mp3
+*.m4a
+*.mp4
+*.mid
+
+# Downloaded models and Python itself
+models/
+*.pth
+env/
+.tools/
+__pycache__/
+*.pyc
+
+# Cached drawings and leftovers
+cache/
+*.tmp
+*.log

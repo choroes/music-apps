@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compose - Guitar app</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="compose.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 20 20"><path d="M7 4 3.5 7.5 7 11M4 7.5h7.5a4.5 4.5 0 0 1 0 9H8"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 20 20"><path d="M13 4l3.500 3.500L13 11M16 7.500H8.500a4.500 4.500 0 0 0 0 9H12"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 20 20"><path d="M3 6h7m4 0h3M3 14h3m4 0h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 20 20"><path d="M13.5 2.5 16.5 5.5l-3 3M16 5.5H7a4 4 0 0 0-4 4M6.500 17.500 3.500 14.500l3-3M4 14.500h9a4 4 0 0 0 4-4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M6.500 3.800v12.400c0 .7.8 1.100 1.400.7l9-6.200a.9.9 0 0 0 0-1.400l-9-6.200c-.6-.4-1.400 0-1.400.7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M5.500 4h3v12h-3zM11.500 4h3v12h-3z"/></symbol>
+  <symbol id="i-tie" viewBox="0 0 20 20"><path d="M3 8c3 5 11 5 14 0"/></symbol>
+</defs></svg>
+<main>
+  <section id="left">
+    <header>
+      <nav id="modes" class="seg" aria-label="Main parts"><a href="./">Transcribe</a><a href="compose.html" aria-current="page">Compose</a></nav>
+      <div id="who"><select id="piece" aria-label="Score"></select><p id="sub"></p></div>
+      <button id="new"><svg><use href="#i-plus"/></svg>New score</button>
+      <button id="import">Import</button>
+      <details class="pop" id="out"><summary>Export</summary><div class="menu">
+        <button data-out="pdf">PDF<small>To print, with the fingers you show on screen</small></button>
+        <button data-out="gp">Guitar Pro<small>Score, tablature and markings</small></button>
+        <button data-out="musicxml">MusicXML<small>For MuseScore, Sibelius and others</small></button>
+        <button data-out="mid">MIDI<small>Only the sound, one track per voice</small></button></div></details>
+      <span class="gap"></span>
+      <button id="setup">Score settings</button>
+      <button id="help">Shortcuts</button>
+      <details class="pop" id="show"><summary><svg><use href="#i-eye"/></svg>Display</summary>
+        <div class="menu">
+          <label class="sw">Guitar neck<input type="checkbox" id="neckon"></label>
+          <label class="sw">3D guitar<input type="checkbox" id="g3on"></label>
+          <label class="sw">Hands on the 3D guitar<input type="checkbox" id="g3hands"></label>
+          <label class="sw">Voice colours<input type="checkbox" id="vcol"></label>
+          <label class="sw">Left-hand fingers<input type="checkbox" id="fing"></label>
+          <label class="sw">Right-hand fingers<input type="checkbox" id="rfing"></label>
+          <label class="sw">Chord names<input type="checkbox" id="names"></label>
+          <label class="sw">Doubts<input type="checkbox" id="doubts"></label>
+          <label class="sw">Playability warnings<input type="checkbox" id="hard"></label>
+          <label class="sw">White paper<input type="checkbox" id="paper"></label>
+        </div>
+      </details>
+    </header>
+    <div id="tools" role="toolbar" aria-label="Note entry">
+      <span class="seg" id="voices" role="group" aria-label="Voice to write in"><button data-voice="0">Melody</button><button data-voice="1">Inner</button><button data-voice="2">Bass</button></span>
+      <span class="seg glyphs" id="durs" role="group" aria-label="Note length"></span>
+      <span class="seg glyphs" role="group" aria-label="Changes to the length"><button id="dot" title="Dotted (.)" aria-label="Dotted">&#xE1D5;&#x2009;&#xE1E7;</button><button id="trip" class="txt" title="Triplet (/)" aria-label="Triplet">3</button></span>
+      <span class="set"><button id="rest" class="glyph" title="Rest (R)" aria-label="Rest">&#xE4E5;</button><button id="tie" title="Tie to the note before (L)" aria-label="Tie to the note before"><svg><use href="#i-tie"/></svg></button></span>
+      <label class="chip" title="Click on the staff to write a note there"><input type="checkbox" id="write">Write on staff</label>
+      <span class="gap"></span>
+      <span class="set"><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg><use href="#i-undo"/></svg></button><button id="redo" title="Redo (Ctrl+Y)" aria-label="Redo"><svg><use href="#i-redo"/></svg></button></span>
+    </div>
+    <div id="scorewrap" tabindex="0" aria-label="Score"><div id="score"><div id="at"></div><svg id="dub" aria-hidden="true"><path/><path class="hard"/></svg><div id="over"></div></div>
+      <div id="blank" hidden><h2>Start your first score</h2><p>Choose the key, time and tuning, then type fret numbers or click the staff.</p><span class="row mid"><button class="primary" id="new2">New score</button><button id="import2">Import a file or transcription</button></span></div></div>
+    <div id="g3c" hidden><div id="g3canvas"></div><span class="seg" role="group" aria-label="3D view"><button data-view="fretboard">Fretboard</button><button data-view="player">Player</button><button data-view="front">Front</button><button data-view="right">Right hand</button></span></div>
+    <div id="neck" hidden></div>
+  </section>
+  <aside><div id="tabs"><span class="seg wide" role="group" aria-label="Panel"><button data-tab="note">Note</button><button data-tab="measure">Measure and score</button></span></div><div id="panel"></div></aside>
+</main>
+<footer>
+  <div id="bar"><span id="lit"></span><input type="range" id="seek" min="0" max="1000" step="any" value="0" aria-label="Position in the score"></div>
+  <button id="play" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+  <span id="clock">0:00 / 0:00</span>
+  <span id="status" role="status"></span>
+  <span class="gap"></span>
+  <label id="spd">Speed<input type="range" id="speed" min="25" max="150" step="5" value="100"><output id="speedv">100%</output></label>
+  <label class="chip" title="Repeats the selection, or the current measure"><input type="checkbox" id="loop"><svg><use href="#i-loop"/></svg>Loop selection</label>
+  <label class="chip"><input type="checkbox" id="hear">Hear notes as I write</label>
+</footer>
+<dialog id="dlg" aria-labelledby="dlgh"><form method="dialog">
+  <h2 id="dlgh">New score</h2>
+  <label class="wide">Title<input type="text" id="f-title" maxlength="120" autocomplete="off"></label>
+  <label class="wide">Composer (optional)<input type="text" id="f-composer" maxlength="120" autocomplete="off"></label>
+  <div class="grid">
+    <label>Key<select id="f-key"></select></label>
+    <label>Time<select id="f-time"></select></label>
+    <label>Tempo (quarter notes a minute)<input type="number" id="f-tempo" min="20" max="400"></label>
+    <label id="f-mbox">Measures to start with<input type="number" id="f-measures" min="1" max="400"></label>
+    <label>Tuning<select id="f-preset"></select></label>
+    <label>Capo<input type="number" id="f-capo" min="0" max="12"></label>
+  </div>
+  <label class="wide">Strings, from 1 to the lowest<input type="text" id="f-tuning" autocomplete="off" spellcheck="false"></label>
+  <fieldset id="f-keep"><legend>If the tuning changes</legend>
+    <label><input type="radio" name="keep" value="1" checked> <span><b>Keep the sound</b>Frets move so every note stays the same.</span></label>
+    <label><input type="radio" name="keep" value="0"> <span><b>Keep the frets</b>The notes sound different.</span></label></fieldset>
+  <p id="f-mixed">This score changes key or time along the way. A new key or time here replaces all of them.</p>
+  <p id="f-err" role="alert" hidden></p>
+  <div class="row end"><button value="cancel" formnovalidate>Cancel</button><button id="ok" class="primary">Create</button></div>
+</form></dialog>
+<dialog id="chg" aria-labelledby="chgh"><form method="dialog"><h2 id="chgh">Change from here</h2>
+  <div class="grid"><label>Key<select id="g-key"></select></label><label>Time<select id="g-time"></select></label><label>Tempo (quarter notes a minute)<input type="number" id="g-tempo" min="20" max="400"></label><label>Until<select id="g-until"><option value="next">The next change</option><option value="end">The end of the score</option><option value="sel">The end of the selection</option></select></label></div>
+  <label id="g-fitbox"><input type="checkbox" id="g-fit" checked> If the time changes, move the notes to fit the new measures</label>
+  <p id="g-err" role="alert" hidden></p><div class="row end"><button value="cancel" formnovalidate>Cancel</button><button id="g-ok" class="primary">Change</button></div></form></dialog>
+<dialog id="imp" aria-labelledby="imph"><form method="dialog"><h2 id="imph">Import</h2>
+  <div id="i-one"><div id="i-drop"><button type="button" class="primary" id="i-pick">Choose a file</button><p>Guitar Pro (.gp, .gpx, .gp3 to .gp5), MusicXML or MIDI. You can also drop it here.</p></div><input type="file" id="i-file" hidden accept=".gp,.gpx,.gp3,.gp4,.gp5,.musicxml,.mxl,.xml,.mid,.midi">
+    <h3>Or copy one of your transcriptions</h3><p>The transcription itself stays as it is.</p><div id="i-pieces"></div></div>
+  <div id="i-two" hidden><label class="wide">Title<input type="text" id="i-title" maxlength="120" autocomplete="off"></label>
+    <label class="wide" id="i-pbox">Part<select id="i-part"></select></label>
+    <label id="i-lbox"><input type="checkbox" id="i-low"> Play an octave lower than written, as guitar music usually is</label>
+    <h3>What was lost, changed or suggested</h3><div id="i-rep"></div><button type="button" id="i-back">Choose something else</button></div>
+  <p id="i-err" role="alert" hidden></p>
+  <div class="row end"><button value="cancel" formnovalidate>Cancel</button><button id="i-ok" class="primary" hidden>Open in Compose</button></div></form></dialog>
+<dialog id="rep" aria-labelledby="reph"><form method="dialog"><h2 id="reph">What the import changed</h2><p id="repfrom"></p><div id="replist"></div><div class="row end"><button class="primary">Close</button></div></form></dialog>
+<dialog id="keys" aria-labelledby="keysh"><form method="dialog"><h2 id="keysh">Shortcuts</h2><div id="keylist"></div><div class="row end"><button class="primary">Close</button></div></form></dialog>
+<dialog id="old" aria-labelledby="oldh"><form method="dialog"><h2 id="oldh">Earlier versions</h2><p>One is kept about every five minutes while you write. Opening one can be undone.</p><div id="oldlist"></div><div class="row end"><button class="primary">Close</button></div></form></dialog>
+<script src="vendor/alphaTab.min.js"></script>
+<script src="synth.js"></script>
+<script src="score.js"></script>
+<script src="import.js"></script>
+<script src="export.js"></script>
+<script src="compose.js"></script>
+</body></html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guitar app</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 20 20"><path d="M7 4 3.5 7.5 7 11M4 7.5h7.5a4.5 4.5 0 0 1 0 9H8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20"><path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 20 20"><path d="M3 6h7m4 0h3M3 14h3m4 0h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 20 20"><path d="M13.5 2.5 16.5 5.5l-3 3M16 5.5H7a4 4 0 0 0-4 4M6.500 17.500 3.500 14.500l3-3M4 14.500h9a4 4 0 0 0 4-4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M6.500 3.800v12.400c0 .7.8 1.100 1.400.7l9-6.200a.9.9 0 0 0 0-1.400l-9-6.200c-.6-.4-1.400 0-1.400.7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M5.500 4h3v12h-3zM11.500 4h3v12h-3z"/></symbol>
+</defs></svg>
+<main>
+  <section id="left">
+    <header>
+      <nav id="modes" class="seg" aria-label="Main parts"></nav>
+      <div id="who"><select id="piece" aria-label="Piece"></select><p id="sub"></p></div>
+      <button id="new"><svg><use href="#i-plus"/></svg>New from link</button>
+      <button id="tocompose" hidden title="Make an editable copy of this piece">Open in Compose</button>
+      <span class="gap"></span>
+      <span class="seg" id="strs" role="group" aria-label="Number of strings"><button data-strings="6">6 strings</button><button data-strings="7">7 strings</button></span>
+      <button id="gset" title="Tuning and capo">Tuning<small id="gnow"></small></button>
+      <details class="pop" id="show"><summary><svg><use href="#i-eye"/></svg>Display</summary>
+        <div class="menu">
+          <h3>Guitar</h3>
+          <label class="sw">Video<input type="checkbox" id="vidon"></label>
+          <label class="sw">3D guitar<input type="checkbox" id="g3on"></label>
+          <label class="sw">Lit notes<input type="checkbox" data-g3="notes"></label>
+          <label class="sw">Finger numbers<input type="checkbox" data-g3="numbers"></label>
+          <label class="sw">Right-hand letters<input type="checkbox" data-g3="right"></label>
+          <label class="sw">Hands<input type="checkbox" data-g3="hands"></label>
+          <label class="sw">Flat neck<input type="checkbox" id="neckon"></label>
+          <label class="sw">Left-handed<input type="checkbox" id="lefty"></label>
+          <h3>Score</h3>
+          <label class="sw">Left-hand fingers<input type="checkbox" id="lhf"></label>
+          <label class="sw">Right-hand fingers<input type="checkbox" id="rhf"></label>
+          <label class="sw">White paper<input type="checkbox" id="paper"></label>
+          <span class="seg wide" role="group" aria-label="Note colours"><button data-col="voice" aria-pressed="true">Voices</button><button data-col="doubt" aria-pressed="false">Doubts</button><button data-col="none" aria-pressed="false">Plain</button></span>
+        </div>
+      </details>
+    </header>
+    <div id="g3" hidden>
+      <div id="g3box"></div>
+      <p id="g3no" hidden></p>
+      <span class="seg" id="views" role="group" aria-label="View of the guitar"><button data-view="front">Front</button><button data-view="player">Player</button><button data-view="fretboard">Fretboard</button><button data-view="right">Right hand</button></span>
+    </div>
+    <div id="grip" role="separator" aria-orientation="horizontal" aria-label="Height of the guitar view" tabindex="0"></div>
+    <div id="scorewrap"><div id="score"><div id="line" hidden></div></div></div>
+    <div id="neck" hidden></div>
+    <div id="vid" hidden><video id="video" playsinline preload="auto" muted></video><p id="vidno" hidden>There is no video for this piece on this computer.</p><button id="vidx" aria-label="Hide the video" title="Hide the video">×</button><i id="vidsize" title="Drag to resize"></i></div>
+  </section>
+  <aside>
+    <div id="tabs"><span class="seg wide" role="group" aria-label="Panel"><button data-tab="sound">Sound</button><button data-tab="practice">Practice</button><button data-tab="edit">Notes</button></span></div>
+    <div id="p-sound">
+      <div class="card" id="hearing"><p></p><p id="shifted" hidden>You changed how the guitar sounds, so the recording no longer matches the score.</p><button id="tosynth">Play the synth guitar</button></div>
+      <div class="card">
+        <h2>Strings</h2>
+        <div id="styles" role="group" aria-label="Ready-made sounds"></div>
+        <div class="knobs" id="k1"></div>
+      </div>
+      <div class="card"><h2>Body and room</h2><div class="knobs" id="k2"></div></div>
+      <button id="try">Try the sound</button>
+    </div>
+    <div id="p-practice" hidden>
+      <div class="card"><h2>Voices</h2><div id="voices"></div><p class="small">This changes the synth guitar. The recording can't be split into voices.</p></div>
+      <div class="card"><h2>Loop and tempo</h2>
+        <div class="line"><label for="up">Raise each time by</label><span><input id="up" type="number" min="0" max="30">%</span></div>
+        <div class="line"><label for="goal">Until it reaches</label><span><input id="goal" type="number" min="40" max="150">%</span></div>
+        <p class="small">Turn on Loop below, and start from a slower speed.</p></div>
+      <div class="card"><h2>Rhythm</h2>
+        <label class="sw">Metronome<input type="checkbox" id="click"></label>
+        <label class="sw">Count-in, one measure<input type="checkbox" id="count"></label>
+        <div id="rhythms" class="pills" role="group" aria-label="Rhythm pattern"></div>
+        <div id="players"><label class="sw">Pandeiro<input type="checkbox" id="pandeiro"></label><label class="sw">Surdo<input type="checkbox" id="surdo"></label></div>
+        <p class="small" id="rhyno" hidden>These patterns need a 2/4 or 4/4 piece.</p>
+        <label class="line">Volume<input type="range" id="dvol" min="0" max="100"></label></div>
+    </div>
+    <div id="p-edit" hidden>
+      <div class="card"><h2>Doubts</h2><select id="dkind" aria-label="Kind of doubt"></select>
+        <div class="pair"><button id="prev">Previous</button><button id="next">Next</button></div></div>
+      <div class="card" id="panel"></div>
+      <div class="card"><h2>Chords in measure <span id="mno">1</span></h2><div id="chords"></div></div>
+    </div>
+    <div id="keep" hidden><button id="undo" disabled aria-label="Undo" title="Undo"><svg><use href="#i-undo"/></svg></button><button id="pdf"><svg><use href="#i-down"/></svg>PDF</button><button id="save" class="primary">Save changes</button></div>
+
+  </aside>
+</main>
+<footer>
+  <div id="bar"><span id="lit"></span><input type="range" id="seek" min="0" max="1000" step="any" value="0" aria-label="Position in the recording"></div>
+  <button id="play" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+  <span id="clock">0:00 / 0:00</span>
+  <span id="status" role="status"></span>
+  <span class="gap"></span>
+  <label id="spd">Speed<input type="range" id="speed" min="40" max="150" step="5" value="100"><output id="speedv">100%</output></label>
+  <span id="loopbox"><label class="chip"><input type="checkbox" id="loop"><svg><use href="#i-loop"/></svg>Loop</label><label>measures <input id="from" type="number" min="1" value="1" aria-label="First measure to loop"></label><label>to <input id="to" type="number" min="1" value="4" aria-label="Last measure to loop"></label></span>
+  <span class="seg" role="group" aria-label="What to hear"><button data-src="draft" aria-pressed="false">Synth guitar</button><button data-src="rec" aria-pressed="true">Recording</button><button data-src="both" aria-pressed="false">Both</button></span>
+</footer>
+<dialog id="dlg" aria-labelledby="dlgh">
+  <form method="dialog">
+    <h2 id="dlgh">New transcription</h2>
+    <label class="wide">YouTube link<input type="text" id="url" autocomplete="off" spellcheck="false" placeholder="https://www.youtube.com/watch?v=..."></label>
+    <label class="wide">Title (optional)<input type="text" id="ttl" autocomplete="off" maxlength="120"></label>
+    <label class="wide">Beats in a measure<select id="bpb"><option value="2">2 (samba, choro, baião)</option><option value="3">3 (waltz)</option><option value="4">4</option></select></label>
+    <div class="duo"><label class="wide">Guitar<select id="lt"><option value="">Not sure</option><option>Standard</option><option>Drop D</option><option>Drop D and G</option><option>DADGAD</option><option>7 strings, low C</option><option>7 strings, low B</option><option>7 strings, low A</option></select></label><label class="wide">Capo at fret<input type="number" id="lc" min="0" max="12" value="0"></label></div>
+    <fieldset><legend>How to transcribe</legend>
+      <label><input type="radio" name="mode" value="model" checked> <span><b>Model only</b>Runs on this computer and needs no AI account. Expect more mistakes in strings, fingers and rhythm.</span></label>
+      <label><input type="radio" name="mode" value="ai"> <span><b>Model, then an AI check</b>An AI looks at the hands in the video and corrects strings and fingers. This counts against your plan with that AI.</span></label>
+      <div id="aibox" hidden><label class="wide">AI that checks<select id="ai"><option value="claude">Claude</option><option value="chatgpt">ChatGPT (Astra)</option><option value="gemini">Gemini (Google)</option></select></label><p id="aino" role="status"></p></div>
+    </fieldset>
+    <p>Use this only for recordings you're allowed to download. Files stay on this computer, but with an AI check, still pictures of the hands go to the AI you choose.</p>
+    <div class="row end"><button value="cancel" formnovalidate>Cancel</button><button id="go" class="primary">Transcribe</button></div>
+  </form>
+</dialog>
+<dialog id="gdlg" aria-labelledby="gh">
+  <form method="dialog">
+    <h2 id="gh">Tuning and capo</h2>
+    <div class="duo"><label class="wide">Tuning<select id="gpre"></select></label><label class="wide">Capo at fret<input type="number" id="gcapo" min="0" max="12" value="0"></label></div>
+    <label class="wide">Strings, highest first<input type="text" id="gtun" autocomplete="off" spellcheck="false" maxlength="60"></label>
+    <fieldset><legend>What stays the same</legend>
+      <label><input type="radio" name="keepg" value="sound" checked> <span><b>The sound</b>Notes move to new strings and frets, so the recording still matches. The app picks the new fingers.</span></label>
+      <label><input type="radio" name="keepg" value="frets"> <span><b>The frets</b>Your fingers do the same and the guitar sounds different. The recording won't match any more.</span></label>
+    </fieldset>
+    <p id="gbad" role="alert" hidden></p>
+    <div class="row end"><button id="gback" hidden>Back to the original</button><button value="cancel" formnovalidate>Cancel</button><button id="gok" class="primary">Change</button></div>
+  </form>
+</dialog>
+<div id="job" hidden></div>
+<audio id="rec" preload="auto"></audio>
+<script src="synth.js"></script>
+<script src="practice.js"></script>
+<script src="app.js"></script>
+</body></html>
