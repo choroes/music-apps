@@ -4,6 +4,8 @@ What changed, newest first. Add a line under "Next" in every pull request that p
 
 ## Next
 
+- Electric guitar, playing with a pick: alternate picking is the standard, so down and up strokes take turns on every string. After a pause the hand starts with a downstroke, and slow chords are all strummed down.
+- Electric guitar: the picking hand swings from the wrist, slow strokes swing further than fast ones, and the pick lifts over the strings it doesn't play. The 3D view marks each stroke with the usual signs, ⊓ for down and V for up; the switch is "Picking-hand letters". The "Picking hand" view looks from below, where the pick can be seen.
 - Guitar and electric: a progress bar while a recording is transcribed, with the step it is on. The piano app already had one.
 - Classical guitar: index, middle and ring finger never pluck twice in a row, at any speed and in broken chords too, unless a chord leaves no free finger or the video shows it. The thumb helps out on the lower strings.
 - Electric guitar, playing with fingers: the hand follows the same rule.

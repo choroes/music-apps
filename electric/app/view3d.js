@@ -2,15 +2,15 @@
 import * as T from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { Hands, pluck } from './hands.js';
+import { Hands, pluck, strokes } from './hands.js';
 
 let SCALE = 64.8, NUT = 39.8, BASS = false, N = 6;                  // set for the instrument on show: string length, where the nut is, how many strings
 const X = d => NUT - d, FRET = f => SCALE * (1 - 2 ** (-f / 12)), BOARD = .65, BRIDGE = -25, FRETS = () => BASS ? 24 : 22;
-const VIEWS = () => ({                                             // up is -y where the player's own side should be at the bottom
+const VIEWS = pick => ({                                             // up is -y where the player's own side should be at the bottom
   front: { at: [NUT / 2 - 11, 0, 118], to: [NUT / 2 - 11, 0, 0], up: 1, wide: NUT + 64, tall: 42 },
   player: { at: [NUT - 31, 42, 39], to: [NUT - (BASS ? 34 : 26), -1, 0], up: -1, wide: BASS ? 80 : 62, tall: BASS ? 24 : 20 },
   fretboard: { at: [X(FRET(11) / 1.55), 0, 46], to: [X(FRET(11) / 1.55), 0, 0], up: -1, wide: BASS ? 62 : 46, tall: 9 },
-  right: { at: [-32, -14, 36], to: [BASS ? -10 : -13, 0, 1], up: 1, wide: 42, tall: 25 },
+  right: pick && !BASS ? { at: [1.5, -27, 21], to: [-11.5, .5, 2], up: 1, wide: 32, tall: 21 } : { at: [-32, -14, 36], to: [BASS ? -10 : -13, 0, 1], up: 1, wide: 42, tall: 25 },      // a pick is hidden under the hand unless you look from below
 });
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const std = (color, rough = .5, more = {}) => new T.MeshStandardMaterial({ color, roughness: rough, ...more });
@@ -139,7 +139,7 @@ export class Guitar3D {
   }
   size() { const w = this.box.clientWidth, h = this.box.clientHeight; if (!w || !h) return; this.r.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.name && !this.moved) this.view(this.name); this.draw(); }
   view(name) {
-    const v = VIEWS()[name]; this.name = name; this.moved = false; this.ctl?.dispose(); this.cam.up.set(0, v.up, 0); const m = this.lefty ? -1 : 1, to = V(v.to[0] * m, v.to[1], v.to[2]), at = V(v.at[0] * m, v.at[1], v.at[2]).sub(to);
+    const v = VIEWS(this.picking === 'pick')[name]; this.name = name; this.moved = false; this.ctl?.dispose(); this.cam.up.set(0, v.up, 0); const m = this.lefty ? -1 : 1, to = V(v.to[0] * m, v.to[1], v.to[2]), at = V(v.at[0] * m, v.at[1], v.at[2]).sub(to);
     const { wide, tall } = v, t = Math.tan(this.cam.fov * Math.PI / 360);
     at.setLength(Math.max(tall / 2 / t, wide / 2 / t / this.cam.aspect)); this.cam.position.copy(to).add(at);
     const c = this.ctl = new OrbitControls(this.cam, this.r.domElement); c.target.copy(to); c.minDistance = 10; c.maxDistance = 260; c.enableDamping = false; c.screenSpacePanning = true; c.update();
@@ -147,12 +147,12 @@ export class Guitar3D {
   }
   mirror(on) { this.lefty = on; this.root.scale.x = on ? -1 : 1; this.root.updateMatrixWorld(true); this.view(this.name); }
   load(given, tuning, capo = 0) {                                    // frets count from the capo in the piece, from the nut here
-    const notes = tuning[0] > 52 && this.picking === 'fingers' ? pluck(given) : given; this.capo = capo; this.notes = notes.map(n => capo && n.fret ? { ...n, fret: n.fret + capo } : n).sort((a, b) => a.on - b.on); this.args = [given, tuning, capo]; const bass = tuning[0] <= 52, pickup = globalThis.Rig3?.() || (bass ? 'split' : 'hum'), k = [tuning, capo, this.look, pickup].join('/'), other = bass !== BASS || !this.body;
+    const notes = tuning[0] > 52 && this.picking === 'fingers' ? pluck(given) : given; this.capo = capo; this.notes = notes.map(n => capo && n.fret ? { ...n, fret: n.fret + capo } : n).sort((a, b) => a.on - b.on); this.args = [given, tuning, capo]; this.strokes = tuning[0] > 52 && this.picking === 'pick' ? strokes(this.notes) : null; const bass = tuning[0] <= 52, pickup = globalThis.Rig3?.() || (bass ? 'split' : 'hum'), k = [tuning, capo, this.look, pickup].join('/'), other = bass !== BASS || !this.body;
     if (k !== this.tun || this.bass !== bass) { this.tun = k; this.bass = BASS = bass; SCALE = bass ? 86.4 : 64.8; NUT = SCALE + BRIDGE; if (this.body) { this.root.remove(this.body); this.body.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); } seed = 7; this.body = instrument(tuning, capo, this.look, pickup); if (other) this.view(this.name); this.root.add(this.body); this.root.updateMatrixWorld(true); } this.update(this.pos, true);
   }
   finish(k) { this.look = k; this.refresh(); }
   refresh() { if (this.args) this.load(...this.args); }                 // the colour or the pickups may have changed
-  pick(how) { this.picking = how; this.refresh(); }                    // a guitar's right hand: 'pick' or 'fingers'. A bass always uses fingers
+  pick(how) { this.picking = how; this.refresh(); if (this.name === 'right' && !this.moved) this.view('right'); }                    // a guitar's right hand: 'pick' or 'fingers'. A bass always uses fingers
   set(k, on) { this.show[k] = on; if (k === 'hands' && on && !this.hands) this.hands = new Hands(this.root, { X, FRET, strY, strZ, wid, shape: () => shape(this.picking === 'pick'), strings: () => N, capo: () => this.capo || 0, redraw: () => this.update(this.pos, true), key: this.key }); if (this.hands) this.hands.g.visible = this.show.hands; this.update(this.pos, true); }
   after(t) { let a = 0, b = this.notes.length; while (a < b) { const m = (a + b) >> 1; this.notes[m].on <= t ? a = m + 1 : b = m; } return a; }
   update(pos, snap) {
@@ -167,8 +167,12 @@ export class Guitar3D {
         const amp = (fresh ? .22 : .22 * Math.exp(-(age - .18) * 1.6)) * (1 - i * -.05), a = FRET(n.fret || this.capo || 0); B.visible = this.show.notes && amp > .02 && dim === 1;
         B.material.color.set(c); B.material.opacity = .28 + .4 * Math.min(1, amp / .26); B.position.set(X(SCALE), strY(s, SCALE), strZ(SCALE)); B.scale.set(SCALE - a, amp, 1); B.rotation.set(0, Math.atan2(strZ(SCALE) - strZ(a), SCALE - a), Math.atan2(strY(s, a) - strY(s, SCALE), SCALE - a), 'ZYX');
       }
-      if (this.show.right && n.rh && age < .4 && dim === 1) { R.visible = true; R.material.map = label(n.rh, c, false); R.material.opacity = age < .2 ? 1 : 1 - (age - .2) / .25; R.scale.setScalar(1.5); { const d = SCALE - (n.rh === 'p' ? 19.5 : 14); R.position.set(X(d), strY(s, d), 2.1); } }
+      if (this.show.right && n.rh && !this.strokes && age < .4 && dim === 1) { R.visible = true; R.material.map = label(n.rh, c, false); R.material.opacity = age < .2 ? 1 : 1 - (age - .2) / .25; R.scale.setScalar(1.5); { const d = SCALE - (n.rh === 'p' ? 19.5 : 14); R.position.set(X(d), strY(s, d), 2.1); } }
     });
+    if (this.strokes && this.show.right) {                           // with a pick: the usual signs for a downstroke and an upstroke
+      let a = 0, b = this.strokes.length; while (a < b) { const m = (a + b) >> 1; this.strokes[m].on <= pos + .02 ? a = m + 1 : b = m; }
+      const s = this.strokes[a - 1], age = s ? pos - s.on : 9, R = this.rh[0], d = SCALE - 20; if (age < .4) { R.visible = true; R.material.map = label(s.down ? '⊓' : 'V', '#2fc4b2', false); R.material.opacity = age < .2 ? 1 : 1 - (age - .2) / .25; R.scale.setScalar(1.7); R.position.set(X(d), strY(s.down ? s.low : s.high, d), 2.1); }
+    }
     if (this.hands && this.show.hands) this.hands.update(pos, this.fingers(pos, i0, on), snap, dt);
     this.draw();
   }

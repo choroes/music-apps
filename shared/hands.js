@@ -168,6 +168,44 @@ function settle(cost, x, step, rounds) {                            // plain dow
 const pose = (x, q0) => ({ p: V(x[0], x[1], x[2]), q: Q().setFromEuler(new T.Euler(x[3], x[4], x[5])).multiply(q0) });
 const facing = (x, y) => { y = y.clone().normalize(); x = x.clone().addScaledVector(y, -x.dot(y)).normalize(); return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, V().crossVectors(x, y))); };
 
+/* ---------- marks that stand for several notes ---------- */
+function spell(notes) {                                                   // marks that stand for several movements, written out: grace notes, rolled chords, tremolo, rasgueado
+  const out = [], chords = new Map(), extra = [], has = (n, k) => !!n.tech?.includes(k); for (const n of notes) if (n.t !== undefined && (has(n, 'arp') || has(n, 'ras'))) chords.set(n.t, has(n, 'ras') ? 'ras' : chords.get(n.t) ?? 'arp');
+  const rolled = new Map(); for (const n of notes) if (chords.has(n.t)) rolled.set(n.t, [...rolled.get(n.t) ?? [], n]);
+  for (const [t, c] of rolled) {
+    c.sort((a, b) => b.string - a.string); const on = Math.min(...c.map(n => n.on));
+    if (chords.get(t) === 'ras') { const from = c[0].string, to = c[c.length - 1].string; ['a', 'm', 'i'].forEach((f, k) => extra.push([f, { on: on + k * .045, end: on + k * .045 + .05, from, to, kind: 'flick' }])); c.forEach(n => out.push({ ...n, rh: '' })); }
+    else { const together = Math.max(...c.map(n => n.on)) - on < .02; c.forEach((n, k) => out.push(together ? { ...n, on: n.on + Math.min(k * .03, (n.off - n.on) * .5) } : n)); }
+  }
+  for (const n of notes) {
+    if (chords.has(n.t)) continue; let m = n;
+    if (n.grace?.length) {
+      const k = n.grace.length, g = n.grace.map((q, i) => ({ ...q, lh: q.lh ?? (q.fret ? clamp((n.lh || 1) + q.fret - n.fret, 1, 4) : 0), on: q.on ?? n.on - (k - i) * .07 })), one = g.every(q => q.string === n.string), turn = { i: 'm', m: 'i', a: 'm' }; let f = n.rh; const plucks = g.map(() => f = turn[f] ?? f).reverse();      // on other strings each is plucked, by fingers taking turns
+      g.forEach((q, i) => out.push({ ...q, off: g[i + 1]?.on ?? n.on, rh: !one ? plucks[i] : i ? '' : n.rh, tech: one ? ['h'] : [] })); if (one) m = { ...n };
+    }
+    if (has(n, 'tr')) { const k = Math.max(2, Math.round((n.off - n.on) / TREMOLO)), c = ['a', 'm', 'i'], first = Math.max(0, c.indexOf(n.rh)); for (let i = 0; i < k; i++) { const on = n.on + (n.off - n.on) * i / k; extra.push([c[(first + i) % 3], { on, end: on, from: n.string, to: n.string }]); } m = { ...n, rh: '' }; }
+    out.push(m);
+  }
+  return [out.sort((a, b) => a.on - b.on), extra];
+}
+
+/* ---------- the strokes of a pick ---------- */
+const PAUSE = .75, STRUM = .27;                                     // after a pause this long the hand starts again with a downstroke; chords with more time than STRUM between them all go down
+/** Alternate picking: down and up take turns, whatever string comes next. Slurred and tapped notes get no stroke and don't change the turn.
+    Each stroke: { on, till, low, high, down }, with the lowest and the highest string it crosses. `till` is when the last note of a rolled chord sounds. */
+export function strokes(notes) {
+  const [all, extra] = spell(notes), before = slurs(all), struck = all.filter(n => !silent(n, before)).map(n => ({ on: n.on, string: n.string })), out = [];
+  for (const [, e] of extra) if (!e.kind) struck.push({ on: e.on, string: e.from });      // every note of a tremolo
+  for (const n of struck.sort((a, b) => a.on - b.on || b.string - a.string)) {
+    const s = out[out.length - 1]; if (s && n.on - s.till < .045) { s.low = Math.max(s.low, n.string); s.high = Math.min(s.high, n.string); s.till = n.on; s.last = n.string; } else out.push({ on: n.on, till: n.on, low: n.string, high: n.string, first: n.string, last: n.string });
+  }
+  out.forEach((s, i) => {
+    const p = out[i - 1], gap = p ? s.on - p.on : 9;
+    s.down = s.till - s.on > .012 && s.first !== s.last ? s.first > s.last : !p || gap > PAUSE || s.low > s.high && gap > STRUM || !p.down;      // a rolled chord goes the way it is rolled
+  });
+  return out;
+}
+
 /* ---------- the guitar as something the hands cannot pass through ---------- */
 function solid(wid, nut, shape) {                                   // for every half centimetre along the body: between which edges it lies, on the bass side and on the treble side
   const { outline, back, hole } = shape.body, xs = outline.map(p => p[0]), from = Math.min(...xs), to = Math.max(...xs), rows = [];
@@ -195,6 +233,7 @@ function overlap(a, b, ax, air = 0) {                                       // h
 }
 
 /* ---------- both hands on the guitar ---------- */
+const lift = (s, y) => .34 * Math.max(0, (s.a - y) * s.k, (y - s.b) * s.k) ** 2;      // the pick swings in an arc: it rises once it is past the strings of its stroke
 export class Hands {
   constructor(group, geo) {
     this.g = new T.Group(); group.add(this.g); this.geo = geo; this.shapes = new Map();
@@ -202,27 +241,8 @@ export class Hands {
   }
 
   /* --- what each finger has to do, worked out once for the whole piece --- */
-  spell(notes) {                                                   // marks that stand for several movements, written out: grace notes, rolled chords, tremolo, rasgueado
-    const out = [], chords = new Map(), extra = [], has = (n, k) => !!n.tech?.includes(k); for (const n of notes) if (n.t !== undefined && (has(n, 'arp') || has(n, 'ras'))) chords.set(n.t, has(n, 'ras') ? 'ras' : chords.get(n.t) ?? 'arp');
-    const rolled = new Map(); for (const n of notes) if (chords.has(n.t)) rolled.set(n.t, [...rolled.get(n.t) ?? [], n]);
-    for (const [t, c] of rolled) {
-      c.sort((a, b) => b.string - a.string); const on = Math.min(...c.map(n => n.on));
-      if (chords.get(t) === 'ras') { const from = c[0].string, to = c[c.length - 1].string; ['a', 'm', 'i'].forEach((f, k) => extra.push([f, { on: on + k * .045, end: on + k * .045 + .05, from, to, kind: 'flick' }])); c.forEach(n => out.push({ ...n, rh: '' })); }
-      else { const together = Math.max(...c.map(n => n.on)) - on < .02; c.forEach((n, k) => out.push(together ? { ...n, on: n.on + Math.min(k * .03, (n.off - n.on) * .5) } : n)); }
-    }
-    for (const n of notes) {
-      if (chords.has(n.t)) continue; let m = n;
-      if (n.grace?.length) {
-        const k = n.grace.length, g = n.grace.map((q, i) => ({ ...q, lh: q.lh ?? (q.fret ? clamp((n.lh || 1) + q.fret - n.fret, 1, 4) : 0), on: q.on ?? n.on - (k - i) * .07 })), one = g.every(q => q.string === n.string), turn = { i: 'm', m: 'i', a: 'm' }; let f = n.rh; const plucks = g.map(() => f = turn[f] ?? f).reverse();      // on other strings each is plucked, by fingers taking turns
-        g.forEach((q, i) => out.push({ ...q, off: g[i + 1]?.on ?? n.on, rh: !one ? plucks[i] : i ? '' : n.rh, tech: one ? ['h'] : [] })); if (one) m = { ...n };
-      }
-      if (has(n, 'tr')) { const k = Math.max(2, Math.round((n.off - n.on) / TREMOLO)), c = ['a', 'm', 'i'], first = Math.max(0, c.indexOf(n.rh)); for (let i = 0; i < k; i++) { const on = n.on + (n.off - n.on) * i / k; extra.push([c[(first + i) % 3], { on, end: on, from: n.string, to: n.string }]); } m = { ...n, rh: '' }; }
-      out.push(m);
-    }
-    return [out.sort((a, b) => a.on - b.on), extra];
-  }
   plan(given, hits) {
-    this.notes = given; this.hits = hits; this.wood = solid(this.geo.wid, this.geo.X(0), this.geo.shape()); const [notes, extra] = this.spell(given); this.n = this.geo.strings(); this.L = [null, [], [], [], []]; this.R = { p: [], i: [], m: [], a: [] }; this.shapes.clear(); this.rightPose = this.rightWrist = this.home = this.pickPose = null; this.strokes = [];
+    this.notes = given; this.hits = hits; this.wood = solid(this.geo.wid, this.geo.X(0), this.geo.shape()); const [notes, extra] = spell(given); this.n = this.geo.strings(); this.L = [null, [], [], [], []]; this.R = { p: [], i: [], m: [], a: [] }; this.shapes.clear(); this.rightPose = this.rightWrist = this.home = this.pickPose = null; this.strokes = [];
     this.sway = []; const has = (n, k) => !!n?.tech?.includes(k), before = slurs(notes);      // slurs and slides lead to the next note on the same string
     for (const n of notes) if (has(n, 'v') && n.fret) this.sway.push(n);
     for (const n of notes) {
@@ -241,8 +261,7 @@ export class Hands {
     for (const h of hits ?? []) {                                   // a knock on the soundboard goes to a finger that is free just then
       const f = ['a', 'm', 'p'].find(f => !this.R[f].some(e => Math.abs(e.on - h.on) < .13)); if (!f) continue; const row = this.R[f], i = this.at(row, h.on) + 1; row.splice(i, 0, { on: h.on, end: h.on + .025, from: f === 'p' ? this.n : 1, to: f === 'p' ? this.n : 1, kind: 'knock' });
     }
-    if (this.wood.pick) for (const n of notes.filter(n => !silent(n, before))) { const s = this.strokes, last = s[s.length - 1]; if (last && n.on - last.on < .045) { last.low = Math.max(last.low, n.string); last.high = Math.min(last.high, n.string); } else s.push({ on: n.on, low: n.string, high: n.string, down: !last || n.on - last.on > .27 || !last.down }); }
-    for (const s of this.strokes) s.end = s.on + .006 + .008 * (s.low - s.high);
+    if (this.wood.pick) this.swings(strokes(given));
     for (const row of Object.values(this.R)) row.forEach((e, i) => { if (!e.kind && e.from > e.to) e.end = Math.max(e.end, e.on + STROKE * (e.from - e.to)); if (row[i + 1]) e.end = Math.min(e.end, mix(e.on, row[i + 1].on, .5)); });
     const onsets = new Set();
     for (const row of this.L.slice(1)) row.forEach((p, i) => { const n = row[i + 1], far = n ? Math.abs(this.geo.FRET(n.fret) - this.geo.FRET(p.fret)) + Math.abs(n.to - p.to) : 0; p.end = p.glide ? n.on - 1e-4 : Math.max(p.on + .05, n ? Math.min(p.end, n.on - Math.min(.09 + far * .013, (n.on - p.on) * .55)) : p.end); onsets.add(p.on); });
@@ -442,6 +461,17 @@ export class Hands {
   }
 
   /* --- a hand with a pick, for the guitar --- */
+  swings(S) {                                                      // where every stroke starts and stops, and when: slow ones swing further, fast ones only just cross the string
+    const { strY } = this.geo, d = 51 + (this.wood.shift || 0); this.strokes = S;
+    S.forEach((s, i) => {
+      const before = i ? s.on - S[i - 1].till : 9, after = S[i + 1] ? S[i + 1].on - s.till : 9, k = s.down ? -1 : 1, a = strY(s.down ? s.low : s.high, d), b = strY(s.down ? s.high : s.low, d), wide = s.low - s.high;      // a downstroke goes from the low strings to the high ones
+      s.mid = strY((s.low + s.high) / 2, d); s.start = a - k * mix(.3, .42, clamp((before - .1) / .3, 0, 1)); s.stop = b + k * mix(.3, wide ? 1.5 : .95, clamp((after - .12) / .4, 0, 1)); s.k = k; s.a = a; s.b = b;
+    });
+    S.forEach((s, i) => {                                          // time to finish a stroke and to begin the next one; the further apart their strings, the more is kept for the way between them
+      const wide = s.low - s.high, n = S[i + 1], room = n ? (n.on - s.till) * (1 - clamp(.06 + Math.abs(n.start - s.stop) * .15, .06, .62)) : 9; if (!i) s.from = s.on - .05;
+      s.to = s.till + Math.min(.075 + wide * .016, room * .55); if (n) n.from = n.on - Math.min(.05, room * .45);
+    });
+  }
   pickHand(t) {                                                    // the grip on the pick is found once; after that the hand moves in one piece, so that the pick's tip is always where it should be
     const { X, strY, strZ } = this.geo, d = 51 + (this.wood.shift || 0), H = this.right, x0 = X(d), z = strZ(d), S = this.strokes; let G = this.pickPose;
     if (!G) {                                                      // worked out in the hand's own space: fingers along +y, palm towards -z, thumb side at -x
@@ -453,9 +483,15 @@ export class Hands {
       G = this.pickPose = { q, bends, tip: hold.addScaledVector(down, 1.95), turn };
       if (!this.pick) { const sh = new T.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(.95, .9, 1.2, 2); sh.quadraticCurveTo(1.05, 2.7, 0, 2.7); sh.quadraticCurveTo(-1.05, 2.7, -1.2, 2); sh.quadraticCurveTo(-.95, .9, 0, 0); this.pick = new T.Mesh(new T.ShapeGeometry(sh, 10).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: '#0fa392', roughness: .35, side: T.DoubleSide })); this.g.add(this.pick); }
     }
-    const y = (s, side) => strY(s, d) + side * .32, a = s => y(s.down ? s.low : s.high, s.down ? 1 : -1), b = s => y(s.down ? s.high : s.low, s.down ? -1 : 1), i = this.at(S, t + .012), p = S[i], n = S[i + 1]; let Y = p ? b(p) : n ? a(n) : 0, up = 0;
-    if (p && t < p.end) Y = mix(a(p), b(p), clamp((t + .012 - p.on) / (p.end + .012 - p.on), 0, 1)); else if (n) { const t0 = p ? p.end : n.on - .6, t1 = n.on - .012, s = flow((t - Math.max(t0, t1 - .45)) / Math.max(.01, t1 - Math.max(t0, t1 - .45))); Y = mix(Y, a(n), s); up = Math.sin(Math.PI * s) * clamp(Math.abs(a(n) - (p ? b(p) : a(n))) * .4, .1, .7); }
-    const at = V(x0, Y, z - .1 + up), q = Q().setFromAxisAngle(ZA, Y * .05).multiply(Q().setFromAxisAngle(XA, Y * .006)).multiply(G.q);      // the wrist turns with the stroke, so the arm moves less than the pick
+    let i = this.at(S, t, 'from'); const p = S[i], n = S[i + 1]; let Y, mid, up;
+    if (p && t < p.to) { const s = (t - p.from) / (p.to - p.from); mid = p.mid; Y = mix(p.start, p.stop, p.low > p.high ? flow(s) * .35 + s * .65 : flow(s)); up = lift(p, Y); }
+    else {                                                         // on the way to the next stroke: over the strings in between, and resting a little higher when there is time
+      const a = p ?? n, t0 = p ? p.to : -9, t1 = n ? n.from : 1e9, y0 = p ? p.stop : n?.start ?? 0, y1 = n ? n.start : y0, go = Math.min(t1 - t0, .16 + Math.abs(y1 - y0) * .05), s = n ? flow((t - t1 + go) / go) : 0, wait = Math.min(1, Math.max(0, (t1 - t0 - .35) / .5));
+      Y = mix(y0, y1, s); mid = a ? mix((p ?? n).mid, (n ?? p).mid, s) : 0; up = (a ? mix(lift(p ?? n, y0), lift(n ?? p, y1), s) : 0) + Math.sin(Math.PI * s) * clamp((Math.abs(y1 - y0) - .25) * .45, 0, .7) + wait * .55 * flow((t - t0) / .3) * (1 - s);
+    }
+    // the arm brings the hand to its strings and the wrist swings the pick across them, so the hand turns more than it travels
+    const off = Y - mid, swing = 1.25 * Math.tanh(off / 1.25), arm = Y - swing, base = Q().setFromAxisAngle(ZA, arm * .05).multiply(Q().setFromAxisAngle(XA, arm * .006)).multiply(G.q), reach = G.tip.clone().applyQuaternion(base), by = swing / reach.x, q = Q().setFromAxisAngle(ZA, by).multiply(base);
+    const at = V(x0 - reach.y * by, Y, z - .1 + up);
     H.place(at.clone().sub(G.tip.clone().applyQuaternion(q)), q, V(-39, 27, 4)); this.pick.visible = true; this.pick.position.copy(at); this.pick.quaternion.copy(q).multiply(G.turn);
     for (const f in G.bends) H.bend(H.fingers[f], G.bends[f]); H.done();
   }
