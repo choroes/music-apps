@@ -75,6 +75,7 @@ def refinger(P, dirty, same):
         for c, base, combo, fg in opt:
             k, j = min((p[0] + step(p[1:4], was, (base, combo or (), fg), g, t), j) for j, p in enumerate(prev)); cur.append((k + c, base or prev[j][1], combo, fg, j))
         hist.append((t, g, cur)); prev = cur; was = g
+    crossed = set()                                                        # moments where the right hand meets other strings
     j = min(range(len(prev)), key=lambda i: prev[i][0])
     for t, g, cur in reversed(hist):
         _, _, combo, fg, back = cur[j]; j = back
@@ -91,13 +92,12 @@ def refinger(P, dirty, same):
             n['flags'] = [f for f in n['flags'] if f['kind'] not in ('string', 'lh') or f['why'] == CROWD]
             if not any(f['why'] == CROWD for f in n['flags']): n['flags'].append(dict(kind='string', why=CHOSEN))
         if any(n['voice'] != 'bass' and old[n['id']][0] != n['string'] for n in moved):
-            for n in by[t]: n['flags'] = [f for f in n['flags'] if f['kind'] != 'rh']
-            T.right_hand(by[t], P['tuning'])
-            for n in by[t]: n['flags'] = [dict(kind=f[0], why=f[1]) if isinstance(f, list) else f for f in n['flags']]
+            crossed.add(t)
         if moved:
             P['barres'] = [b for b in P.get('barres', []) if b['t'] != t]; one = [n for n in by[t] if n['lh'] == 1 and n['fret']]
             if len(one) > 1 and len({n['fret'] for n in one}) == 1 and one[0]['fret'] <= last: P['barres'].append(dict(t=t, fret=one[0]['fret'], strings=max(n['string'] for n in one)))
     P['barres'] = sorted(P.get('barres', []), key=lambda b: b['t'])
+    if crossed: T.letters(P['notes'], P['tuning'], lambda n: n['t'] not in crossed or T.chosen(n))
     if len(dirty) > len(ts) / 2: P['positions'] = T.positions(P['notes'])
 
 # ---------- changes ----------

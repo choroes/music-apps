@@ -275,6 +275,7 @@ function edit(f, v) {
     if (f === 'pos') { n.t = v; n.on = timeAt(v); n.off = n.on + (old.off - old.on); }
     else if (f === 'd') P.notes.filter(m => m.t === n.t && m.voice === n.voice).forEach(m => m.d = v);
     else n[f] = v;
+    if (f === 'rh') n.flags = n.flags.filter(x => x.kind !== 'rh');      // picked by a person: no longer a guess
     if (f === 'string' || f === 'fret') { n.pitch = OPEN()[n.string - 1] + n.fret; delete n.orig; if (P.base) n.mine = true; if (!n.fret) n.lh = 0; if (n.pitch !== old.pitch) n.acc = [1, 3, 6, 8, 10].includes((n.pitch - (P.capo || 0)) % 12) ? (P.key.includes('b') || /^(F|Dm|Gm|Cm|Fm)$/.test(P.key) ? 'flat' : 'sharp') : null; }
   });
 }
@@ -412,9 +413,13 @@ async function save() { try { await api('/api/piece/' + encodeURIComponent(pid),
 async function watch() {
   const j = await (await api('/api/job')).json(), el = $('#job');
   if (!j.state) { el.hidden = true; return; }
-  el.hidden = false; el.textContent = '';
-  const p = document.createElement('div'); p.textContent = j.title ? `${j.title}: ${j.text}` : j.text; el.append(p);
-  if (j.state === 'running') { const b = document.createElement('button'); b.textContent = 'Stop'; b.onclick = () => api('/api/job/stop', {}); el.append(b); return void setTimeout(watch, 1500); }
+  const text = j.title ? `${j.title}: ${j.text}` : j.text; el.hidden = false;
+  if (j.state === 'running') {                                            // keep the same elements, so that the bar moves smoothly
+    if (!$('#jobBar')) el.replaceChildren(make('div', { id: 'jobText' }), make('progress', { id: 'jobBar', max: 100, ariaLabel: 'Progress of this step' }), make('div', { id: 'jobStep' }), make('button', { textContent: 'Stop', onclick: () => api('/api/job/stop', {}) }));
+    const bar = $('#jobBar'), known = j.part != null; $('#jobText').textContent = text; known ? bar.value = j.part : bar.removeAttribute('value');
+    $('#jobStep').textContent = j.step ? `Step ${j.step} of ${j.steps}` + (known ? `, ${j.part}%` : '') : ''; return void setTimeout(watch, 1500);
+  }
+  el.replaceChildren(make('div', { textContent: text }));
   const b = document.createElement('button'); b.textContent = j.state === 'done' ? 'Open it' : 'Close';
   b.onclick = async () => { await api('/api/job/clear', {}); el.hidden = true; if (j.state === 'done') { if (dirty && !await save()) return; if (j.piece) store('tonefor', j.piece); list(j.piece); } }; el.append(b);
 }

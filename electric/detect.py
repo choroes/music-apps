@@ -32,9 +32,13 @@ def main(wav, out, kind='guitar'):
     load = torch.load; torch.load = lambda *a, **k: load(*a, **{**k, 'weights_only': True})     # never run code hidden in a model file
     torch.set_num_threads(max(1, min(4, os.cpu_count() or 2)))
     from hf_midi_transcription.model import MidiTranscriptionModel
-    m = MidiTranscriptionModel(device='cpu', instrument=kind, checkpoint_path=str(ckpt), batch_size=1); notes = []; total = len(y) / sr; a = 0.0
+    m = MidiTranscriptionModel(device='cpu', instrument=kind, checkpoint_path=str(ckpt), batch_size=1); notes = []; total = len(y) / sr; a = 0.0; done = 0
+    def tell(*_):                                                # the model reads 10 seconds at a time, each half over the one before
+        nonlocal done
+        done += 1; print(f'PROGRESS {min(100, int(100 * (a + (b - a) * min(1, done / parts)) / total))}', flush=True)
+    m.transcriptor.model.register_forward_hook(tell)
     while a < total:
-        b = min(total, a + SEC); x = soxr.resample(y[int(a * sr):int(b * sr)], sr, RATE * f)
+        b = min(total, a + SEC); x = soxr.resample(y[int(a * sr):int(b * sr)], sr, RATE * f); done = 0; parts = 2 * -(-len(x) // (10 * RATE)) - 1
         with torch.no_grad(): r = m.transcriptor.transcribe(x, None)
         lo = a + LAP / 2 if a else 0; hi = b - LAP / 2 if b < total else total + 1               # each section owns its middle
         for e in r['est_note_events']:

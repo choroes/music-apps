@@ -194,16 +194,29 @@ def line_fingers(notes, tuning):
                 if n['fret']: n['lh'] = cur[j][2]
         j = cur[j][4]
 
-def right_hand(notes, tuning=None, checked=lambda n: False):
-    """A guitar is played with a pick, so its notes carry no letters. On bass, index and middle finger take turns."""
+GUESS = 'Follows a common pattern; not checked against the video.'
+def chosen(n):
+    """A letter without a doubt on it was picked by a person or seen in the video."""
+    return bool(n.get('rh')) and not any((f['kind'] if isinstance(f, dict) else f[0]) == 'rh' for f in n['flags'])
+
+def right_hand(notes, tuning=None, keep=lambda n: False):
+    """A guitar is played with a pick, so its notes carry no letters. On bass, index and middle finger take turns. Notes in `keep` stay as they are."""
     if not (tuning and is_bass(tuning)):
-        for n in notes: n['rh'] = ''
+        for n in notes:
+            if not keep(n): n['rh'] = ''
         return
     f = 'i'; last = None
     for n in sorted(notes, key=lambda n: (n['t'], n['string'])):
         if last is not None and n['string'] > last: f = {'i': 'm', 'm': 'i'}[f]            # crossing to a lower string: the same finger falls onto it
-        n['rh'] = f; f = 'm' if f == 'i' else 'i'; last = n['string']
-        if not checked(n): n['flags'].append(['rh', 'Follows a common pattern; not checked against the video.'])
+        if keep(n): f = n['rh'] if n.get('rh') in ('i', 'm') else f
+        else:
+            n['rh'] = f; n['flags'] = [x for x in n['flags'] if (x['kind'] if isinstance(x, dict) else x[0]) != 'rh'] + [['rh', GUESS]]
+        f = 'm' if f == 'i' else 'i'; last = n['string']
+
+def letters(notes, tuning, keep):
+    """The same for a finished piece, where a doubt has a name and a reason."""
+    right_hand(notes, tuning, keep)
+    for n in notes: n['flags'] = [dict(kind=f[0], why=f[1]) if isinstance(f, list) else f for f in n['flags']]
 
 def single(notes, end):
     """Electric parts are written as one line: notes struck together share a stem and last until the next ones."""

@@ -14,7 +14,7 @@ import * as T from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 const flow = t => { t = clamp(t, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); }, XA = V(1, 0, 0), ZA = V(0, 0, 1), YA = V(0, 1, 0);
-const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'], BOARD = .65, TREMOLO = .09;                         // seconds between two tremolo strokes
+const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'], BOARD = .65, TREMOLO = .09, STROKE = .014;          // seconds between two tremolo strokes, and from one string to the next when one finger sweeps over several
 
 /* ---------- the model ---------- */
 let model;
@@ -44,11 +44,11 @@ const slurs = notes => {                                             // for each
 };
 const silent = (n, from) => n.soft || n.tech?.includes('tp') || !!from.get(n)?.tech.includes('h');      // the left hand or a tap sounds it
 
-/** The same notes with a letter (p i m a) for every plucked note that has none: the thumb on the low strings, a finger for each of the high ones, and no finger twice in quick succession. Letters already there stay. */
+/** The same notes with a letter (p i m a) for every plucked note that has none: the thumb on the low strings, a finger for each of the high ones, and i, m or a never twice in a row unless a chord needs it. Letters already there stay. */
 export function pluck(notes) {
   const order = [...notes].sort((a, b) => a.on - b.on), from = slurs(order), groups = [], F = 'pima', home = [4, 3, 2, 1], found = new Map();
   for (const n of order) { if (silent(n, from)) continue; const g = groups[groups.length - 1]; if (g && n.on - g.on < .045) g.notes.push(n); else groups.push({ on: n.on, notes: [n] }); }
-  let paths = [{ cost: 0, used: [] }];                               // used: when and where each finger played last. Only the best few ways to get here are kept
+  let paths = [{ cost: 0, used: [], last: -9 }];                               // used: when and where each finger played last. Only the best few ways to get here are kept
   for (const { on, notes: c } of groups) {
     c.sort((a, b) => b.string - a.string); const ways = [];
     for (let low = Math.max(0, c.length - 3); low <= c.length; low++) for (let set = 0; set < 8; set++) {      // the thumb takes the lowest strings, and the fingers in `set` one each of the others
@@ -65,10 +65,10 @@ export function pluck(notes) {
       let cost = p.cost + w.cost;
       w.f.forEach((f, k) => p.used.forEach((u, g) => {
         const near = Math.exp((u.on - on) / .2), s = c[k].string;
-        if (g === f) cost += near * ((f ? 2.2 : 1.2) + .3 * Math.abs(u.string - s)); else if (f && g && (g - f) * (s - u.string) < 0) cost += near * .8;      // the same finger again, or fingers crossed
+        if (g === f) cost += near * ((f ? 2.2 : 1.2) + .3 * Math.abs(u.string - s)) + (f && u.on === p.last ? (w.f.filter(f => f).length > 1 && u.string === s ? .1 : 4) : 0); else if (f && g && (g - f) * (s - u.string) < 0) cost += near * .8;      // the same finger again, or fingers crossed
       }));
-      const used = p.used.slice(); w.f.forEach((f, k) => { used[f] = { on, string: c[k].string }; });
-      const key = [0, 1, 2, 3].map(f => used[f] ? used[f].on + '/' + used[f].string : '').join(), old = next.get(key); if (!old || cost < old.cost) next.set(key, { cost, used, f: w.f, prev: p });
+      const used = p.used.slice(); w.f.forEach((f, k) => { used[f] = { on, string: c[k].string }; }); const last = w.f.some(f => f) ? on : p.last;
+      const key = [0, 1, 2, 3].map(f => used[f] ? used[f].on + '/' + used[f].string : '').join(), old = next.get(key); if (!old || cost < old.cost) next.set(key, { cost, used, last, f: w.f, prev: p });
     }
     paths = [...next.values()].sort((a, b) => a.cost - b.cost).slice(0, 14);
   }
@@ -213,8 +213,8 @@ export class Hands {
     for (const n of notes) {
       if (chords.has(n.t)) continue; let m = n;
       if (n.grace?.length) {
-        const k = n.grace.length, g = n.grace.map((q, i) => ({ ...q, lh: q.lh ?? (q.fret ? clamp((n.lh || 1) + q.fret - n.fret, 1, 4) : 0), on: q.on ?? n.on - (k - i) * .07 })), one = g.every(q => q.string === n.string);
-        g.forEach((q, i) => out.push({ ...q, off: g[i + 1]?.on ?? n.on, rh: i && one ? '' : n.rh, tech: one ? ['h'] : [] })); if (one) m = { ...n };
+        const k = n.grace.length, g = n.grace.map((q, i) => ({ ...q, lh: q.lh ?? (q.fret ? clamp((n.lh || 1) + q.fret - n.fret, 1, 4) : 0), on: q.on ?? n.on - (k - i) * .07 })), one = g.every(q => q.string === n.string), turn = { i: 'm', m: 'i', a: 'm' }; let f = n.rh; const plucks = g.map(() => f = turn[f] ?? f).reverse();      // on other strings each is plucked, by fingers taking turns
+        g.forEach((q, i) => out.push({ ...q, off: g[i + 1]?.on ?? n.on, rh: !one ? plucks[i] : i ? '' : n.rh, tech: one ? ['h'] : [] })); if (one) m = { ...n };
       }
       if (has(n, 'tr')) { const k = Math.max(2, Math.round((n.off - n.on) / TREMOLO)), c = ['a', 'm', 'i'], first = Math.max(0, c.indexOf(n.rh)); for (let i = 0; i < k; i++) { const on = n.on + (n.off - n.on) * i / k; extra.push([c[(first + i) % 3], { on, end: on, from: n.string, to: n.string }]); } m = { ...n, rh: '' }; }
       out.push(m);
@@ -243,7 +243,7 @@ export class Hands {
     }
     if (this.wood.pick) for (const n of notes.filter(n => !silent(n, before))) { const s = this.strokes, last = s[s.length - 1]; if (last && n.on - last.on < .045) { last.low = Math.max(last.low, n.string); last.high = Math.min(last.high, n.string); } else s.push({ on: n.on, low: n.string, high: n.string, down: !last || n.on - last.on > .27 || !last.down }); }
     for (const s of this.strokes) s.end = s.on + .006 + .008 * (s.low - s.high);
-    for (const row of Object.values(this.R)) row.forEach((e, i) => { if (row[i + 1]) e.end = Math.min(e.end, mix(e.on, row[i + 1].on, .5)); });
+    for (const row of Object.values(this.R)) row.forEach((e, i) => { if (!e.kind && e.from > e.to) e.end = Math.max(e.end, e.on + STROKE * (e.from - e.to)); if (row[i + 1]) e.end = Math.min(e.end, mix(e.on, row[i + 1].on, .5)); });
     const onsets = new Set();
     for (const row of this.L.slice(1)) row.forEach((p, i) => { const n = row[i + 1], far = n ? Math.abs(this.geo.FRET(n.fret) - this.geo.FRET(p.fret)) + Math.abs(n.to - p.to) : 0; p.end = p.glide ? n.on - 1e-4 : Math.max(p.on + .05, n ? Math.min(p.end, n.on - Math.min(.09 + far * .013, (n.on - p.on) * .55)) : p.end); onsets.add(p.on); });
     this.untangle(); this.stagger();
@@ -412,8 +412,9 @@ export class Hands {
     let sum = 0, w = .6, kick = 0, roll = 0; const pull = {};                                    // the hand drifts towards the strings in use and gives a little with every stroke
     for (const f of ['i', 'm', 'a']) { const row = this.R[f]; for (let i = Math.max(0, this.at(row, t - 1)); i < row.length && row[i].on < t + 1; i++) { const p = row[i], g = Math.exp(-(((p.on - t) / .38) ** 2)); sum += g * (y(p.to, f) - y(homeS[f], f)); w += g; } }
     for (const f in D) { const row = this.R[f], p = row[this.at(row, t)]; if (p) { const a = t - p.on; if (a < .4) { const e = Math.sin(Math.min(1, a / .09) * Math.PI / 2) * Math.exp(-a * 9); pull[f] = e; kick += e * (f === 'p' ? -.6 : 1); if (f === 'p') roll += e; } } }
+    let over = 0; for (let row = this.R.p, i = Math.max(0, this.at(row, t - .4)); i < row.length && row[i].on < t + .4; i++) if (row[i].to < 4 && !row[i].kind) over = Math.min(over, (y(row[i].to, 'p') - y(4, 'p')) * (row[i].from > 3 ? .5 : 1) * flow(1.25 - Math.abs(t - row[i].on) / .2));      // the thumb alone does not reach the high strings: the whole hand comes along
     let dip = 0; for (const f in D) for (const p of this.R[f].slice(Math.max(0, this.at(this.R[f], t - .3)), this.at(this.R[f], t + .3) + 1)) if (p.kind === 'knock') dip = Math.max(dip, flow(1 - Math.abs(t - p.on - .012) / .16));      // the hand drops with a knock
-    const P = this.rightPose, at = P.p.clone().add(V(0, -1.1 * dip, -1.1 * dip)).add(V(0, sum / w * .6 + kick * .05, kick * .07 + Math.sin(t * 1.1) * .03)), turn = P.q.clone().premultiply(Q().setFromAxisAngle(XA, -kick * .014)).multiply(Q().setFromAxisAngle(YA, roll * .03));      // a thumb stroke turns the forearm a little
+    const P = this.rightPose, at = P.p.clone().add(V(0, -1.1 * dip, -1.1 * dip)).add(V(0, sum / w * .6 + over + kick * .05, kick * .07 + Math.sin(t * 1.1) * .03)), turn = P.q.clone().premultiply(Q().setFromAxisAngle(XA, -kick * .014)).multiply(Q().setFromAxisAngle(YA, roll * .03));      // a thumb stroke turns the forearm a little
     const along = { i: pull.m, m: (pull.i ?? 0) * .6 + (pull.a ?? 0), a: pull.m };
     H.place(at, turn, V(-37, 27, 6.5));
     const T0 = H.fingers.thumb, root = V().setFromMatrixPosition(T0.base).applyMatrix4(this.rightWrist ??= new T.Matrix4().compose(P.p, P.q, V(1, 1, 1))), long = T0.tips.pluck.find(q => q.c > .3).l;      // the thumb keeps its length: it meets a nearer string further along

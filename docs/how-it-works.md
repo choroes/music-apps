@@ -28,6 +28,8 @@ The electric app began as a copy of the classical app. Files with the same name 
 4. `hand_check.py` (optional, guitar and electric) lets an AI compare the fingering with pictures from the video. `shared/assistants.py` knows how to ask each one: Claude Code, Codex (ChatGPT) or Antigravity CLI (Gemini).
 5. `engrave.py` draws the score with LilyPond, for the screen and for PDF.
 
+The page asks `/api/job` how far the job is. `detect.py` prints `PROGRESS` and a percentage, and `jobs.py` passes it on as `part`. In the guitar and electric apps, `part` is about the current step only, and is empty while that is unknown; `step` and `steps` say which step it is.
+
 ## Files in the guitar and electric apps
 
 | File | What it does |
@@ -61,6 +63,7 @@ The classical app's demo is in `guitar/demos/`, not in `pieces/`. A demo is list
 
 - **Timing of marks:** `sounds()` in `app.js` and `shared/hands.js` use the same times for tremolo, rasgueado, rolled chords and grace notes. Change both together.
 - **Hands:** the engine knows no particular guitar. Everything about the instrument comes in through `shape()` in each `view3d.js`. Test a change to `hands.js` in both apps. With `pick` on in `shape()` the right hand holds a pick; otherwise `pluck()` can choose a finger for notes that have none. Those fingers are only for the 3D view and are never saved in a piece.
+- **Right-hand fingers:** `right_hand()` in `transcribe.py` works on the whole piece at once, because taking turns depends on the notes before. i, m and a must not repeat unless the video shows it or a chord needs it; `pluck()` in `shared/hands.js` follows the same rule for the electric guitar. Never call it for one moment only. A letter with no `rh` flag was picked by a person or seen in the video; `chosen()` finds those, and they must stay as they are.
 - **Capo:** `server.py` gives `engrave.py` pitches with the capo already taken off. Don't take it off again.
 - **LilyPond on Windows:** it misreads some decimal numbers and drops some tab notes. `engrave.py` works around both; keep those lines.
 - **Shared classes:** Compose also uses `Guitar3D` from `view3d.js` and the synth. Check Compose after changing them.

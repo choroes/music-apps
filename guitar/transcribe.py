@@ -162,19 +162,62 @@ def hands(notes, tuning, fixed=None):
                 n['flags'].append(['pitch', 'Too many notes at once to play; one may be false.'])
             used.add(n['string'])
 
-def right_hand(notes, checked=lambda n: False):
-    by = {}
-    for n in notes: by.setdefault(n['t'], []).append(n)
-    for g in by.values():
-        up = sorted((n for n in g if n['voice'] != 'bass'), key=lambda n: -n['string'])
-        for n in g:
-            if n['voice'] == 'bass': n['rh'] = 'p'
-        for n in up: n['rh'] = {4: 'i', 3: 'm', 2: 'a', 1: 'a'}.get(n['string'], 'p')
-        if len(up) == 3 and up[-1]['string'] == 1:
-            for n, f in zip(up, 'ima'): n['rh'] = f
-        if len(up) == 2 and up[1]['string'] == 1: up[0]['rh'], up[1]['rh'] = 'm', 'a'
-        for n in up:
-            if not checked(n): n['flags'].append(['rh', 'Follows a common pattern; not checked against the video.'])
+GUESS = 'Follows a common pattern; not checked against the video.'
+def chosen(n):
+    """A letter without a doubt on it was picked by a person or seen in the video."""
+    return bool(n.get('rh')) and not any((f['kind'] if isinstance(f, dict) else f[0]) == 'rh' for f in n['flags'])
+
+def right_hand(notes, keep=lambda n: False):
+    """Letters p i m a for the whole piece. The bass is for the thumb; of i, m and a none plucks twice in a row, at any speed, unless there are too few fingers (full chords).
+    Runs alternate i and m, broken chords go from string to string. Notes in `keep` stay as they are, and the others fit around them."""
+    order = sorted(notes, key=lambda n: (n['t'], -n['string'])); by = {}; last = {}; free = []
+    for n in order:
+        q = last.get(n['string']); last[n['string']] = n; marks = n.get('tech') or []
+        if q and 'h' in (q.get('tech') or []) and abs(q['off'] - n['on']) < .09: continue        # sounded by the left hand
+        by.setdefault(n['t'], []).append(n)
+        if not keep(n) and not (n.get('rh') and ('tr' in marks or 'ras' in marks)): free.append(n)
+    G = [dict(on=min(n['on'] for n in g), bass=[n for n in g if n['voice'] == 'bass'], up=[n for n in g if n['voice'] != 'bass']) for g in by.values()]
+    U = [g for g in G if g['up']]
+    for i, g in enumerate(G): g['i'] = i
+    for a, b in zip([None] + U, U):                                    # the same string again within a moment: part of a run
+        if a and len(a['up']) == len(b['up']) == 1 and a['up'][0]['string'] == b['up'][0]['string'] and b['on'] - a['on'] < .7: a['run'] = b['run'] = True
+    paths = [(0, {}, (), None)]                                       # cost, when and where each finger played last, this moment's fingers, the path before. Only the best few are kept
+    for g in G:
+        c = g['up']; k = len(c); strings = tuple(n['string'] for n in c); ways = []; near_home = .05 if g.get('run') else .35
+        for low in range(max(0, k - 3), k + 1):                        # the thumb takes the lowest strings, and one finger each of the others
+            thumb = sum({4: 1, 3: 9, 2: 12, 1: 12}.get(n['string'], .3 if n['string'] == 5 else 0) for n in c[:low]) + 4 * max(0, low - 1) + (8 if low and g['bass'] else 0) + (1 if low and g.get('run') else 0)
+            for up in itertools.combinations((1, 2, 3), k - low):
+                f = (0,) * low + up
+                ways.append((f, thumb + sum(near_home * abs(n['string'] - (4 - x)) + (.6 if n['string'] > 5 else 0) + (.3 if x == 3 and g.get('run') else 0) for n, x in zip(c[low:], up)) + sum(50 for n, x in zip(c, f) if keep(n) and n.get('rh') and n['rh'] != 'pima'[x])))
+        best = {}
+        for path in paths:
+            for f, cost in ways:
+                cost += path[0]; used = dict(path[1]); latest = max((v[0] for y, v in used.items() if y), default=None)       # when i, m or a last played
+                for n, x in zip(c, f):
+                    s = n['string']
+                    for y, (on, u, chord, i) in path[1].items():
+                        gap = g['on'] - on; quick = math.exp(-gap / .2); just = i == g['i'] - 1 if not x else on == latest
+                        if x == y == 0: cost += math.exp(-gap / (.35 if just else .12)) * 1.2
+                        elif x == y: cost += (.1 if sum(y > 0 for y in f) > 1 and chord == strings and u == s else 6 + .4 * abs(u - s) + 2 * quick) if just else 3 * math.exp(-gap / .12)      # a chord struck again keeps its fingers
+                        elif (y - x) * (s - u) < 0: cost += quick * (.8 if x and y else 1.5)                      # fingers crossed
+                        elif x and y and u == s and just: cost += quick * (0 if x + y == 3 else .5 if x + y == 5 else .7)      # i and m are the usual pair
+                for n, x in zip(c, f): used[x] = (g['on'], n['string'], strings, g['i'])
+                if g['bass']: used[0] = (g['on'], g['bass'][-1]['string'], (), g['i'])
+                key = tuple(sorted(used.items()))
+                if key not in best or cost < best[key][0]: best[key] = (cost, used, f, path)
+        paths = sorted(best.values(), key=lambda p: p[0])[:40]
+    path = paths[0]; ids = {id(n) for n in free}
+    for g in reversed(G):
+        for n, x in [(n, 0) for n in g['bass']] + list(zip(g['up'], path[2])):
+            if id(n) not in ids: continue
+            n['rh'] = 'pima'[x]; n['flags'] = [f for f in n['flags'] if (f['kind'] if isinstance(f, dict) else f[0]) != 'rh']
+            if n['voice'] != 'bass': n['flags'].append(['rh', GUESS])
+        path = path[3]
+
+def letters(notes, keep):
+    """The same for a finished piece, where a doubt has a name and a reason."""
+    right_hand(notes, keep)
+    for n in notes: n['flags'] = [dict(kind=f[0], why=f[1]) if isinstance(f, list) else f for f in n['flags']]
 
 # ---------- harmony ----------
 MAJ = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88]; MIN = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17]

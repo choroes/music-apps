@@ -4,6 +4,12 @@ What changed, newest first. Add a line under "Next" in every pull request that p
 
 ## Next
 
+- Guitar and electric: a progress bar while a recording is transcribed, with the step it is on. The piano app already had one.
+- Classical guitar: index, middle and ring finger never pluck twice in a row, at any speed and in broken chords too, unless a chord leaves no free finger or the video shows it. The thumb helps out on the lower strings.
+- Electric guitar, playing with fingers: the hand follows the same rule.
+- 3D hands: the thumb sweeps over its strings when it plays two at once, instead of jumping, and reaches the third string. Quick notes before a note, on other strings, are plucked by fingers taking turns.
+- Classical guitar: new transcriptions alternate the right-hand fingers. Runs take turns between index and middle, and broken chords keep one finger on each string. The 3D hand plucks with the same fingers. They are still suggestions, marked as unchecked.
+- Classical guitar and bass: a right-hand finger you pick yourself, or that was seen in the video, stays when you change the tuning. On bass, the fingers now keep taking turns after such a change.
 - Classical guitar: comes with a demo piece, *Lágrima* by Francisco Tárrega, with fingering for both hands. It has no recording; the synth guitar plays it.
 - Electric: the guitar's hands can play with a pick or with fingers. The switch is under Display, below Hands. With fingers, the app chooses thumb and fingers for the notes itself. The pick hand has a new, more natural grip.
 - All three apps: a normal refresh always loads the newest page after an update. Before, the browser could keep an old one, and the app stayed empty.
